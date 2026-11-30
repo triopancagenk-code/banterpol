@@ -2393,7 +2393,7 @@ class AdminController extends Controller
         // Informasi MikroTik Router Live
         $routerInfo = [
             'model' => 'RB750Gr3',
-            'host' => env('MIKROTIK_HOST', '172.14.10.3'),
+            'host' => env('MIKROTIK_HOST', '172.14.11.3'),
             'port' => env('MIKROTIK_PORT', 23500),
         ];
 
@@ -3046,18 +3046,28 @@ class AdminController extends Controller
         }
         cache()->put('customer_isolir_' . $bill->id, $newIsolir);
 
-        // Jika router MikroTik aktif, coba toggle isolir Winbox
+        // Eksekusi perubahan profil PPPoE langsung ke router MikroTik
         try {
             $mikrotik = app(MikrotikController::class);
-            $pppoeUsername = $order->pppoe ?? strtolower(preg_replace('/[^a-zA-Z0-9]/', '', $bill->customer_name)) . '_home';
-            $mikrotik->toggleIsolir(new Request([
+            $pppoeUsername = ($order && !empty($order->pppoe))
+                ? $order->pppoe
+                : strtolower(preg_replace('/[^a-zA-Z0-9]/', '', $bill->customer_name)) . '_home';
+
+            $response = $mikrotik->toggleIsolir(new Request([
                 'raw_name' => $pppoeUsername,
                 'action'   => $newIsolir ? 'isolir' : 'unisolir',
             ]));
-        } catch (\Throwable $e) {}
 
-        $statusLabel = $newIsolir ? 'ISOLIR' : 'AKTIF';
-        return redirect()->back()->with('success', "Status jaringan pelanggan {$bill->customer_name} berhasil diubah menjadi {$statusLabel}!");
+            $resData = $response->getData(true);
+            if (($resData['status'] ?? '') !== 'success') {
+                return redirect()->back()->with('error', 'Status database diperbarui, namun MikroTik gagal: ' . ($resData['message'] ?? 'Akun PPPoE tidak ditemukan.'));
+            }
+
+            $statusLabel = $newIsolir ? 'ISOLIR' : 'AKTIF';
+            return redirect()->back()->with('success', "Status jaringan {$bill->customer_name} ({$pppoeUsername}) berhasil diubah menjadi {$statusLabel} di database & MikroTik!");
+        } catch (\Throwable $e) {
+            return redirect()->back()->with('error', 'Status database diperbarui, namun gagal terhubung ke MikroTik: ' . $e->getMessage());
+        }
     }
 
     /**
