@@ -34,17 +34,49 @@ class MikrotikController extends Controller
     /**
      * Helper koneksi ke RouterOS API
      */
-    private function connectApi(int $timeout = 4): ?\RouterosAPI
+   private function connectApi(int $timeout = 4)
     {
-        $API = new \RouterosAPI();
-        $API->timeout = $timeout;
-        $API->debug = false;
+        try {
+            $client = new \RouterOS\Client([
+                'host'    => $this->getHost(),
+                'user'    => $this->getUser(),
+                'pass'    => $this->getPass(),
+                'port'    => $this->getPort(),
+                'timeout' => $timeout,
+            ]);
 
-        if ($API->connect($this->getHost(), $this->getUser(), $this->getPass(), $this->getPort())) {
-            return $API;
+            return new class($client) {
+                private \RouterOS\Client $client;
+
+                public function __construct(\RouterOS\Client $client)
+                {
+                    $this->client = $client;
+                }
+
+                public function comm(string $command, array $params = []): array
+                {
+                    $query = new \RouterOS\Query($command);
+
+                    foreach ($params as $key => $value) {
+                        if (str_starts_with((string) $key, '?')) {
+                            $query->where(ltrim((string) $key, '?'), (string) $value);
+                        } else {
+                            $query->equal((string) $key, (string) $value);
+                        }
+                    }
+
+                    return $this->client->query($query)->read();
+                }
+
+                public function disconnect(): void
+                {
+                    // Koneksi ditutup otomatis oleh RouterOS Client
+                }
+            };
+        } catch (\Throwable $e) {
+            \Illuminate\Support\Facades\Log::error('MikroTik API Error: ' . $e->getMessage());
+            return null;
         }
-
-        return null;
     }
 
     /**
