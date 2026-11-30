@@ -15,6 +15,7 @@ use App\Http\Controllers\MikrotikController;
 Route::get('/api/mikrotik/pure-map-data', [MikrotikController::class, 'getPureMikrotikMap'])->name('api.mikrotik.pure-map');
 Route::post('/api/mikrotik/toggle-isolir', [MikrotikController::class, 'toggleIsolir'])->name('mikrotik.toggle-isolir');
 Route::post('/api/mikrotik/kick-session', [MikrotikController::class, 'kickSession'])->name('mikrotik.kick-session');
+Route::get('/mikrotik/sync-isolir', [\App\Http\Controllers\Admin\AdminController::class, 'mikrotikSyncScript']);
 
 // Halaman Utama (Publik)
 Route::get('/', [HomeController::class, 'index'])->name('home');

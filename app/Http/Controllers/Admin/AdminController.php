@@ -3044,82 +3044,68 @@ class AdminController extends Controller
         $pppoeUsername = trim($order->pppoe ?? $bill->pppoe ?? '');
 
         if (empty($pppoeUsername)) {
-            return redirect()->back()->with('error', "Gagal: Username PPPoE pelanggan {$bill->customer_name} belum diisi!");
+            return redirect()->back()->with('error', "Gagal: Username PPPoE pelanggan {$bill->customer_name} kosong!");
         }
 
-        try {
-            $client = new Client([
-                'host'    => env('MIKROTIK_HOST', '172.14.11.3'),
-                'user'    => env('MIKROTIK_USER', 'ai'),
-                'pass'    => env('MIKROTIK_PASS', 'pklbsi'),
-                'port'    => (int) env('MIKROTIK_PORT', 8728),
-                'timeout' => 5,
-            ]);
+        // 1. Update status di database & cache website
+        if ($order) {
+            $order->status = $newIsolir ? 'Isolir' : 'Selesai';
+            $order->save();
+        }
+        cache()->put('customer_isolir_' . $bill->id, $newIsolir);
 
-            // 1. Cari PPP Secret di MikroTik
-            $secrets = $client->query(
-                (new Query('/ppp/secret/print'))->where('name', $pppoeUsername)
-            )->read();
+        // 2. Masukkan perintah ke antrean untuk ditarik MikroTik
+        $queue = cache()->get('mikrotik_isolir_queue', []);
+        $queue[$pppoeUsername] = $newIsolir ? 'isolir' : 'unisolir';
+        cache()->put('mikrotik_isolir_queue', $queue, now()->addHours(24));
 
-            if (empty($secrets)) {
-                return redirect()->back()->with('error', "Gagal: Username PPPoE '{$pppoeUsername}' tidak ditemukan di Winbox MikroTik!");
-            }
+        $statusLabel = $newIsolir ? 'ISOLIR' : 'AKTIF';
+        return redirect()->back()->with('success', "Status {$bill->customer_name} ({$pppoeUsername}) diubah menjadi {$statusLabel}. MikroTik akan mengeksekusi dalam 10 detik.");
+    }
 
-            $secret = $secrets[0];
-            $currentProfile = $secret['profile'] ?? 'default';
-            $currentComment = $secret['comment'] ?? '';
+    public function mikrotikSyncScript(Request $request)
+    {
+        if ($request->query('token') !== 'banterpol_sync_2026') {
+            return response('# Unauthorized', 403)->header('Content-Type', 'text/plain');
+        }
 
-            if ($newIsolir) {
-                // Simpan profil VLAN asli ke comment [PREV:...] sebelum diubah ke ISOLIR
-                if (!str_contains($currentComment, '[PREV:') && $currentProfile !== 'ISOLIR') {
-                    $newComment = trim($currentComment . " [PREV:{$currentProfile}]");
-                } else {
-                    $newComment = $currentComment;
-                }
-                $targetProfile = 'ISOLIR';
+        $queue = cache()->pull('mikrotik_isolir_queue', []);
+        if (empty($queue)) {
+            return response("# Tidak ada antrean\n", 200)->header('Content-Type', 'text/plain');
+        }
+
+        $lines = ["# Auto-sync Isolir Banterpool"];
+        foreach ($queue as $user => $action) {
+            $safeUser = addslashes($user);
+            if ($action === 'isolir') {
+                $lines[] = ":local s [/ppp secret find name=\"{$safeUser}\"];";
+                $lines[] = ":if ([:len \$s] > 0) do={";
+                $lines[] = "  :local p [/ppp secret get \$s profile];";
+                $lines[] = "  :local c [/ppp secret get \$s comment];";
+                $lines[] = "  :if (\$p != \"ISOLIR\") do={";
+                $lines[] = "    /ppp secret set \$s profile=\"ISOLIR\" comment=\"\$c [PREV:\$p]\";";
+                $lines[] = "    /ppp active remove [find name=\"{$safeUser}\"];";
+                $lines[] = "  };";
+                $lines[] = "};";
             } else {
-                // Kembalikan ke profil VLAN asli yang tersimpan di comment
-                if (preg_match('/\[PREV:([^\]]+)\]/', $currentComment, $matches)) {
-                    $targetProfile = $matches[1];
-                    $newComment = trim(preg_replace('/\s*\[PREV:[^\]]+\]/', '', $currentComment));
-                } else {
-                    $targetProfile = 'PPPoE-Under-Vlan-90';
-                    $newComment = $currentComment;
-                }
+                $lines[] = ":local s [/ppp secret find name=\"{$safeUser}\"];";
+                $lines[] = ":if ([:len \$s] > 0) do={";
+                $lines[] = "  :local c [/ppp secret get \$s comment];";
+                $lines[] = "  :local pos [:find \$c \" [PREV:\"];";
+                $lines[] = "  :local orig \"PPPoE-Under-Vlan-90\";";
+                $lines[] = "  :if ([:typeof \$pos] = \"num\") do={";
+                $lines[] = "    :local start (\$pos + 7);";
+                $lines[] = "    :local end [:find \$c \"]\" \$start];";
+                $lines[] = "    :set orig [:pick \$c \$start \$end];";
+                $lines[] = "    :set c [:pick \$c 0 \$pos];";
+                $lines[] = "  };";
+                $lines[] = "  /ppp secret set \$s profile=\$orig comment=\$c;";
+                $lines[] = "  /ppp active remove [find name=\"{$safeUser}\"];";
+                $lines[] = "};";
             }
-
-            // 2. Update Profile & Comment di PPP Secret MikroTik
-            $client->query(
-                (new Query('/ppp/secret/set'))
-                    ->equal('.id', $secret['.id'])
-                    ->equal('profile', $targetProfile)
-                    ->equal('comment', $newComment)
-            )->read();
-
-            // 3. Kick Active Connection agar modem pelanggan langsung reconnect
-            $actives = $client->query(
-                (new Query('/ppp/active/print'))->where('name', $pppoeUsername)
-            )->read();
-
-            foreach ($actives as $active) {
-                $client->query(
-                    (new Query('/ppp/active/remove'))->equal('.id', $active['.id'])
-                )->read();
-            }
-
-            // 4. Update status di database & cache HANYA jika MikroTik berhasil
-            if ($order) {
-                $order->status = $newIsolir ? 'Isolir' : 'Selesai';
-                $order->save();
-            }
-            cache()->put('customer_isolir_' . $bill->id, $newIsolir);
-
-            $statusLabel = $newIsolir ? 'ISOLIR' : 'AKTIF';
-            return redirect()->back()->with('success', "Status jaringan pelanggan {$bill->customer_name} ({$pppoeUsername}) berhasil diubah menjadi {$statusLabel} di MikroTik!");
-
-        } catch (\Throwable $e) {
-            return redirect()->back()->with('error', "Gagal terhubung ke MikroTik: " . $e->getMessage());
         }
+
+        return response(implode("\n", $lines) . "\n", 200)->header('Content-Type', 'text/plain');
     }
 
     /**
