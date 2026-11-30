@@ -490,9 +490,10 @@ class MikrotikController extends Controller
             }
 
             $API->comm('/ppp/secret/set', [
-                '.id'     => $secretId,
-                'profile' => $targetProfile,
-                'comment' => $newComment,
+                '.id'      => $secretId,
+                'profile'  => $targetProfile,
+                'disabled' => 'yes',
+                'comment'  => $newComment,
             ]);
         } else {
             // Ambil kembali profil asli dari tag [PREV:...] di comment
@@ -508,9 +509,10 @@ class MikrotikController extends Controller
                     : (strtoupper($currentProfile) !== 'ISOLIR' ? $currentProfile : 'PPPoE-Under-Vlan-90'));
 
             $API->comm('/ppp/secret/set', [
-                '.id'     => $secretId,
-                'profile' => $targetProfile,
-                'comment' => $cleanComment,
+                '.id'      => $secretId,
+                'profile'  => $targetProfile,
+                'disabled' => 'no',
+                'comment'  => $cleanComment,
             ]);
         }
 
