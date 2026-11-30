@@ -2391,11 +2391,13 @@ class AdminController extends Controller
         );
 
         // Informasi MikroTik Router Live
-        $routerInfo = [
-            'model' => 'RB750Gr3',
-            'host' => env('MIKROTIK_HOST', '172.14.11.3'),
-            'port' => env('MIKROTIK_PORT', 23500),
-        ];
+        $client = new Client([
+    'host'    => env('MIKROTIK_HOST', '172.14.11.3'),
+    'user'    => env('MIKROTIK_USER', 'ai'),
+    'pass'    => env('MIKROTIK_PASS', 'pklbsi'),
+    'port'    => (int) env('MIKROTIK_PORT', 8728),
+    'timeout' => 5,
+]);
 
         // Daftar pelanggan untuk form pilihan cepat saat input tagihan manual (hanya yang sudah selesai / aktif)
         $registeredCustomers = Order::where(function ($q) {
