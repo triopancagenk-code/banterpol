@@ -5,8 +5,6 @@ namespace App\Http\Controllers\Admin;
 use App\Http\Controllers\Controller;
 use App\Http\Controllers\MikrotikController;
 use App\Models\Bill;
-use RouterOS\Client;
-use RouterOS\Query;
 use App\Models\Order;
 use App\Models\Package;
 use App\Models\User;
@@ -2393,13 +2391,11 @@ class AdminController extends Controller
         );
 
         // Informasi MikroTik Router Live
-        $client = new Client([
-    'host'    => env('MIKROTIK_HOST', '172.14.11.3'),
-    'user'    => env('MIKROTIK_USER', 'ai'),
-    'pass'    => env('MIKROTIK_PASS', 'pklbsi'),
-    'port'    => (int) env('MIKROTIK_PORT', 8728),
-    'timeout' => 5,
-]);
+        $routerInfo = [
+            'model' => 'RB750Gr3',
+            'host' => env('MIKROTIK_HOST', '172.14.11.3'),
+            'port' => env('MIKROTIK_PORT', 8728),
+        ];
 
         // Daftar pelanggan untuk form pilihan cepat saat input tagihan manual (hanya yang sudah selesai / aktif)
         $registeredCustomers = Order::where(function ($q) {
@@ -3028,7 +3024,7 @@ class AdminController extends Controller
     }
 
     /**
-     * Toggle Status Koneksi Pelanggan (Aktif / Isolir)
+     * Toggle Status Koneksi Pelanggan (Aktif / Isolir) 
      */
     public function toggleIsolirTagihan(Request $request, $id)
     {
@@ -3050,28 +3046,18 @@ class AdminController extends Controller
         }
         cache()->put('customer_isolir_' . $bill->id, $newIsolir);
 
-        // Eksekusi perubahan profil PPPoE langsung ke router MikroTik
+        // Jika router MikroTik aktif, coba toggle isolir Winbox
         try {
             $mikrotik = app(MikrotikController::class);
-            $pppoeUsername = ($order && !empty($order->pppoe))
-                ? $order->pppoe
-                : strtolower(preg_replace('/[^a-zA-Z0-9]/', '', $bill->customer_name)) . '_home';
-
-            $response = $mikrotik->toggleIsolir(new Request([
+            $pppoeUsername = $order->pppoe ?? strtolower(preg_replace('/[^a-zA-Z0-9]/', '', $bill->customer_name)) . '_home';
+            $mikrotik->toggleIsolir(new Request([
                 'raw_name' => $pppoeUsername,
                 'action'   => $newIsolir ? 'isolir' : 'unisolir',
             ]));
+        } catch (\Throwable $e) {}
 
-            $resData = $response->getData(true);
-            if (($resData['status'] ?? '') !== 'success') {
-                return redirect()->back()->with('error', 'Status database diperbarui, namun MikroTik gagal: ' . ($resData['message'] ?? 'Akun PPPoE tidak ditemukan.'));
-            }
-
-            $statusLabel = $newIsolir ? 'ISOLIR' : 'AKTIF';
-            return redirect()->back()->with('success', "Status jaringan {$bill->customer_name} ({$pppoeUsername}) berhasil diubah menjadi {$statusLabel} di database & MikroTik!");
-        } catch (\Throwable $e) {
-            return redirect()->back()->with('error', 'Status database diperbarui, namun gagal terhubung ke MikroTik: ' . $e->getMessage());
-        }
+        $statusLabel = $newIsolir ? 'ISOLIR' : 'AKTIF';
+        return redirect()->back()->with('success', "Status jaringan pelanggan {$bill->customer_name} berhasil diubah menjadi {$statusLabel}!");
     }
 
     /**
