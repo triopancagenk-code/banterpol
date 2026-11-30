@@ -2396,7 +2396,7 @@ class AdminController extends Controller
         $routerInfo = [
             'model' => 'RB750Gr3',
             'host' => env('MIKROTIK_HOST', '172.14.11.3'),
-            'port' => env('MIKROTIK_PORT', 8728),
+            'port' => env('MIKROTIK_PORT', 23500),
         ];
 
         // Daftar pelanggan untuk form pilihan cepat saat input tagihan manual (hanya yang sudah selesai / aktif)
