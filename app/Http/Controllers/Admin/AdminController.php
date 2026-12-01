@@ -43,6 +43,10 @@ class AdminController extends Controller
                         return false;
                     }
 
+                    if ($b->status !== 'Lunas' && !$order->isCompletedCustomer()) {
+                        return false;
+                    }
+
                     // Monitoring tagihan: Tagihan belum lunas untuk bulan mendatang hanya boleh muncul pada tanggal 5 bulan tersebut
                     if ($b->status !== 'Lunas') {
                         $now = now('Asia/Jakarta');
@@ -1172,13 +1176,22 @@ class AdminController extends Controller
         try {
             self::normalizeManualCustomersOrderNumber();
             $recentOrders = Order::where('order_number', 'not like', 'PLG-%')
-                ->where('admin_notes', 'not like', '%input manual Admin%')
+                ->where(function ($n) {
+                    $n->whereNull('admin_notes')
+                      ->orWhere('admin_notes', 'not like', '%input manual Admin%');
+                })
                 ->latest()->take(5)->get();
             $totalOrdersCount = Order::where('order_number', 'not like', 'PLG-%')
-                ->where('admin_notes', 'not like', '%input manual Admin%')
+                ->where(function ($n) {
+                    $n->whereNull('admin_notes')
+                      ->orWhere('admin_notes', 'not like', '%input manual Admin%');
+                })
                 ->count();
             $pendingOrdersCount = Order::where('order_number', 'not like', 'PLG-%')
-                ->where('admin_notes', 'not like', '%input manual Admin%')
+                ->where(function ($n) {
+                    $n->whereNull('admin_notes')
+                      ->orWhere('admin_notes', 'not like', '%input manual Admin%');
+                })
                 ->where('status', 'Menunggu Konfirmasi')->count();
         } catch (\Throwable $e) {
             \Illuminate\Support\Facades\Log::error('Error dashboard stats: ' . $e->getMessage());
@@ -1252,7 +1265,10 @@ class AdminController extends Controller
 
         try {
             $query = Order::where('order_number', 'not like', 'PLG-%')
-                ->where('admin_notes', 'not like', '%input manual Admin%')
+                ->where(function ($n) {
+                    $n->whereNull('admin_notes')
+                      ->orWhere('admin_notes', 'not like', '%input manual Admin%');
+                })
                 ->latest();
 
             if ($statusFilter !== 'all') {
@@ -1272,7 +1288,10 @@ class AdminController extends Controller
 
             $orders = $query->get();
             $allOrders = Order::where('order_number', 'not like', 'PLG-%')
-                ->where('admin_notes', 'not like', '%input manual Admin%')
+                ->where(function ($n) {
+                    $n->whereNull('admin_notes')
+                      ->orWhere('admin_notes', 'not like', '%input manual Admin%');
+                })
                 ->get();
 
             $counts = [
@@ -1576,7 +1595,12 @@ class AdminController extends Controller
         $search = $request->input('q', '');
 
         try {
-            $query = Order::where('order_number', 'not like', 'PLG-%')->latest();
+            $query = Order::where('order_number', 'not like', 'PLG-%')
+                ->where(function ($n) {
+                    $n->whereNull('admin_notes')
+                      ->orWhere('admin_notes', 'not like', '%input manual Admin%');
+                })
+                ->latest();
 
             if ($statusFilter !== 'all') {
                 $query->where('status', $statusFilter);

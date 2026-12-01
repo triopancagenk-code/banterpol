@@ -77,15 +77,15 @@ class DataPelangganDanMonitoringTagihanTest extends TestCase
     }
 
     /**
-     * 2. Pelanggan baru memesan hanya muncul di Data Pelanggan, dan tagihan bulan berjalannya
-     *    TIDAK muncul di Monitoring Tagihan (Monitoring Tagihan mengikuti Data Pelanggan, bukan Monitoring Pesanan).
+     * 2. Pelanggan baru memesan masuk ke Monitoring Pesanan terlebih dahulu, BELUM masuk Data Pelanggan
+     *    maupun Monitoring Tagihan sampai status pesanan berubah menjadi 'Selesai'.
      */
     public function test_pelanggan_baru_memesan_hanya_muncul_di_data_pelanggan_dan_tidak_di_monitoring_tagihan_bulan_ini(): void
     {
         $admin = $this->createAdmin();
         $customerUser = $this->createCustomer('Rian Pelanggan Baru', 'rian@example.com', '081999888777');
 
-        // Pelanggan baru memesan di bulan berjalan (status pesanan baru: Menunggu Konfirmasi / Selesai)
+        // Pelanggan baru memesan di bulan berjalan (status pesanan baru: Menunggu Konfirmasi)
         $newOrder = Order::create([
             'order_number' => 'ORD-20261116-001',
             'user_id' => $customerUser->id,
@@ -102,13 +102,20 @@ class DataPelangganDanMonitoringTagihanTest extends TestCase
             'created_at' => now('Asia/Jakarta'),
         ]);
 
-        // 1. Muncul di Data Pelanggan
+        // 1. Masuk ke Monitoring Pesanan terlebih dahulu
+        $responsePesanan = $this->actingAs($admin)->get(route('admin.pesanan'));
+        $responsePesanan->assertOk();
+        $responsePesanan->assertSee('Rian Pelanggan Baru');
+        $responsePesanan->assertSee('ORD-20261116-001');
+
+        // 2. BELUM masuk ke Data Pelanggan selama status belum 'Selesai'
         $responsePelanggan = $this->actingAs($admin)->get(route('admin.pelanggan'));
         $responsePelanggan->assertOk();
-        $responsePelanggan->assertSee('Rian Pelanggan Baru');
-        $responsePelanggan->assertSee('ORD-20261116-001');
+        $this->assertFalse($responsePelanggan->viewData('customers')->contains('order_number', 'ORD-20261116-001'));
+        $this->assertFalse($responsePelanggan->viewData('customers')->contains('customer_name', 'Rian Pelanggan Baru'));
+        $this->assertEquals(0, $responsePelanggan->viewData('stats')['total']);
 
-        // 2. Monitoring Tagihan admin TIDAK memunculkan tagihan untuk Rian di daftar tagihan aktif bulan berjalan
+        // 3. Monitoring Tagihan admin TIDAK memunculkan tagihan untuk Rian sebelum pesanan selesai
         $responseTagihan = $this->actingAs($admin)->get(route('admin.tagihan'));
         $responseTagihan->assertOk();
         $responseTagihan->assertViewHas('bills', function ($bills) use ($customerUser, $newOrder) {
@@ -120,6 +127,15 @@ class DataPelangganDanMonitoringTagihanTest extends TestCase
         // Di database, tidak ada bill yang terbuat untuk Rian pada bulan berjalan
         $bill = Bill::where('order_id', $newOrder->id)->first();
         $this->assertNull($bill);
+
+        // 4. Ketika status pesanan diubah menjadi 'Selesai', barulah masuk ke Data Pelanggan
+        $newOrder->update(['status' => 'Selesai', 'installed_at' => now('Asia/Jakarta')]);
+
+        $responsePelangganAfter = $this->actingAs($admin)->get(route('admin.pelanggan'));
+        $responsePelangganAfter->assertOk();
+        $this->assertTrue($responsePelangganAfter->viewData('customers')->contains('order_number', 'ORD-20261116-001'));
+        $this->assertTrue($responsePelangganAfter->viewData('customers')->contains('customer_name', 'Rian Pelanggan Baru'));
+        $this->assertEquals(1, $responsePelangganAfter->viewData('stats')['total']);
     }
 
     /**

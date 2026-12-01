@@ -52,7 +52,7 @@
     </div>
   </div>
 
-  <!-- Banner Mode Pratinjau Admin -->
+  {{-- Banner Mode Pratinjau Admin --}}
   @if(!empty($isAdminPreview) && !empty($adminPreviewCustomer))
     <div class="bg-slate-900 text-white p-4 rounded-2xl flex flex-col sm:flex-row items-center justify-between gap-3 shadow-md border border-slate-800 text-xs">
       <div class="flex items-center gap-3">
@@ -177,6 +177,29 @@
         <i class="fa-solid fa-clock-rotate-left text-blue-600 mr-1"></i>
         Belum ada tagihan aktif untuk pesanan ini.
       </div>
+    </div>
+  @elseif(auth()->check() && auth()->user()->isAdmin() && empty($isAdminPreview))
+    <div class="bg-slate-900 text-white rounded-2xl p-5 sm:p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4 shadow-xs border border-slate-800">
+      <div class="flex items-center gap-3.5">
+        <div class="w-12 h-12 rounded-full bg-brand/20 text-brand flex items-center justify-center shrink-0 border border-brand/30">
+          <i class="fa-solid fa-user-shield text-xl"></i>
+        </div>
+        <div>
+          <div class="flex items-center gap-2">
+            <p class="text-xs text-red-300 font-bold uppercase tracking-wider">Halaman Khusus Pelanggan</p>
+            <span class="bg-slate-800 text-slate-200 text-[10px] font-bold px-2.5 py-0.5 rounded-full border border-slate-700">
+              Mode Admin
+            </span>
+          </div>
+          <h3 class="text-lg sm:text-xl font-black text-white tracking-tight my-0.5">Tidak Menampilkan Daftar Tagihan</h3>
+          <p class="text-xs text-slate-300">Halaman Tagihan pada Web Pelanggan hanya menampilkan tagihan milik masing-masing pelanggan. Kelola seluruh tagihan pelanggan melalui Panel Admin.</p>
+        </div>
+      </div>
+      <a href="{{ route('admin.tagihan') }}"
+         class="bg-brand hover:bg-red-700 text-white font-bold text-xs px-4 py-2.5 rounded-xl transition shrink-0 inline-flex items-center gap-2 shadow-sm">
+        <i class="fa-solid fa-file-invoice-dollar"></i>
+        <span>Buka Monitoring Tagihan Admin</span>
+      </a>
     </div>
   @else
     <div class="bg-emerald-50 border border-emerald-200 rounded-2xl p-5 sm:p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-6 shadow-xs">
@@ -379,6 +402,9 @@
                 @if(!empty($isNewlyPaidCustomer))
                   <p class="font-medium text-slate-600">Belum ada tagihan untuk bulan ini.</p>
                   <p class="text-xs text-slate-400 mt-1">Pembayaran pemasangan Anda sudah lunas dan mencakup biaya langganan bulan pertama. Tagihan akan muncul untuk bulan selanjutnya ({{ $nextBillMonthName ?? 'bulan berikutnya' }}).</p>
+                @elseif(auth()->check() && auth()->user()->isAdmin() && empty($isAdminPreview))
+                  <p class="font-medium text-slate-600">Daftar tagihan tidak ditampilkan untuk akun Admin.</p>
+                  <p class="text-xs text-slate-400 mt-1">Halaman ini khusus untuk akun pelanggan. Silakan gunakan menu Monitoring Tagihan di Panel Admin.</p>
                 @else
                   <p class="font-medium text-slate-600">Tidak ada tagihan yang cocok dengan filter atau pencarian.</p>
                   <p class="text-xs text-slate-400 mt-1">Tidak ada data riwayat tagihan untuk filter yang dipilih.</p>
@@ -409,7 +435,7 @@
       </div>
       <div>
         <h4 class="font-bold text-xs text-black">Tagihan Dibuat</h4>
-        <p class="text-[11px] text-gray-600 mt-1">Setiap Tanggal 28 setiap bulannya</p>
+        <p class="text-[11px] text-gray-600 mt-1">Setiap tanggal 5 setiap bulannya</p>
       </div>
     </div>
 
@@ -424,7 +450,7 @@
       </div>
       <div>
         <h4 class="font-bold text-xs text-black">Jatuh Tempo</h4>
-        <p class="text-[11px] text-gray-600 mt-1">Pembayaran jatuh tempo pada tanggal 5 setiap bulan</p>
+        <p class="text-[11px] text-gray-600 mt-1">Pembayaran jatuh tempo pada tanggal 20 setiap bulan</p>
       </div>
     </div>
 

@@ -288,16 +288,61 @@ class AdminTagihanRekapTest extends TestCase
         $customerPov->assertSee('Paket 30 Mbps');
         $customerPov->assertSee('165.000');
         $customerPov->assertSee('Belum Bayar');
+        $customerPov->assertSee('Setiap tanggal 5 setiap bulannya');
+        $customerPov->assertSee('Pembayaran jatuh tempo pada tanggal 20 setiap bulan');
+        $customerPov->assertDontSee('Setiap Tanggal 28');
 
         // Tagihan pertama yang lunas juga tampil pada riwayat
         $customerPov->assertSee($firstBill->bill_number);
 
-        // 3. Pada POV Admin (ketika admin membuka /tagihan untuk pratinjau POV Pelanggan)
+        // 3. Pada POV Admin dengan parameter customer_email eksplisit
         $adminPov = $this->actingAs($admin)->get(route('tagihan', ['customer_email' => $customer->email]));
         $adminPov->assertOk();
         $adminPov->assertSee($nextBill->bill_number);
         $adminPov->assertSee('Mode Pratinjau Admin');
         Carbon::setTestNow();
+    }
+
+    public function test_admin_visiting_customer_tagihan_page_does_not_show_all_customer_bills(): void
+    {
+        $admin = $this->createAdminUser();
+
+        $order1 = Order::create([
+            'order_number' => 'PLG-2026-0801',
+            'customer_name' => 'Yudi Tambaksari',
+            'customer_phone' => '-',
+            'customer_email' => '-',
+            'address' => 'Tambaksari',
+            'package_name' => 'Paket 20 Mbps',
+            'price' => 110000,
+            'total' => 110000,
+            'status' => 'Selesai',
+        ]);
+
+        Bill::create([
+            'bill_number' => 'INV-202611-447',
+            'order_id' => $order1->id,
+            'customer_name' => 'Yudi Tambaksari',
+            'customer_phone' => '-',
+            'customer_email' => '-',
+            'address' => 'Tambaksari',
+            'package_name' => 'Paket 20 Mbps',
+            'speed' => '20 Mbps',
+            'period' => '01 Nov 2026 – 30 Nov 2026',
+            'due_date' => '20 Nov 2026',
+            'amount' => 110000,
+            'total' => 110000,
+            'status' => 'Jatuh Tempo',
+        ]);
+
+        $response = $this->actingAs($admin)->get(route('tagihan'));
+        $response->assertOk();
+        $response->assertDontSee('INV-202611-447');
+        $response->assertDontSee('Yudi Tambaksari');
+        $response->assertDontSee('Mode Pratinjau Admin');
+        $response->assertSee('Halaman Khusus Pelanggan');
+        $this->assertCount(0, $response->viewData('bills'));
+        $this->assertEquals(0, $response->viewData('counts')['all']);
     }
 
     public function test_hapus_semua_rekap_permanently_deletes_paid_bills(): void

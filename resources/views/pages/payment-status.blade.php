@@ -26,50 +26,53 @@
 
   <!-- Stepper Indicator Responsive -->
   <div class="w-full mb-8 sm:mb-10 text-xs">
-    <div class="flex items-center justify-between w-full">
+    <div class="w-full grid grid-cols-4 items-start sm:flex sm:items-center sm:justify-between">
       <!-- Step 1: Pilih Paket -->
-      <div class="flex items-center gap-1 sm:gap-2 shrink-0">
-        <div class="w-6 h-6 sm:w-7 sm:h-7 rounded-full bg-brand text-white flex items-center justify-center font-bold text-xs shrink-0">
-          <i class="fa-solid fa-check text-[10px] sm:text-xs"></i>
+      <div class="relative flex flex-col sm:flex-row items-center gap-1 sm:gap-2 text-center sm:text-left min-w-0 px-0.5 sm:px-0 sm:shrink-0">
+        <div class="sm:hidden absolute top-[9px] left-1/2 w-full h-[2px] bg-brand z-0"></div>
+        <div class="relative z-10 w-5 h-5 sm:w-7 sm:h-7 rounded-full bg-brand text-white flex items-center justify-center font-bold text-[9px] sm:text-xs shrink-0">
+          <i class="fa-solid fa-check text-[9px] sm:text-xs"></i>
         </div>
-        <div class="leading-tight">
-          <p class="font-bold text-black text-[10px] sm:text-xs whitespace-nowrap">Pilih Paket</p>
-          <p class="text-[8px] sm:text-[10px] text-gray-400 leading-tight truncate max-w-[55px] sm:max-w-none">{{ $customerData['package_name'] ?? 'Paket WiFi' }}</p>
+        <div class="leading-tight w-full sm:w-auto min-w-0">
+          <p class="font-bold text-black text-[9px] sm:text-xs leading-tight sm:whitespace-nowrap">Pilih Paket</p>
+          <p class="text-[8px] sm:text-[10px] text-gray-400 leading-tight truncate sm:max-w-none">{{ $customerData['package_name'] ?? 'Paket WiFi' }}</p>
         </div>
       </div>
-      <div class="flex-1 h-[2px] bg-brand mx-1 sm:mx-3 min-w-[6px]"></div>
+      <div class="hidden sm:block flex-1 h-[2px] bg-brand mx-3 min-w-[6px]"></div>
 
       <!-- Step 2: Data Pelanggan -->
-      <div class="flex items-center gap-1 sm:gap-2 shrink-0">
-        <div class="w-6 h-6 sm:w-7 sm:h-7 rounded-full bg-brand text-white flex items-center justify-center font-bold text-xs shrink-0">
-          <i class="fa-solid fa-check text-[10px] sm:text-xs"></i>
+      <div class="relative flex flex-col sm:flex-row items-center gap-1 sm:gap-2 text-center sm:text-left min-w-0 px-0.5 sm:px-0 sm:shrink-0">
+        <div class="sm:hidden absolute top-[9px] left-1/2 w-full h-[2px] bg-brand z-0"></div>
+        <div class="relative z-10 w-5 h-5 sm:w-7 sm:h-7 rounded-full bg-brand text-white flex items-center justify-center font-bold text-[9px] sm:text-xs shrink-0">
+          <i class="fa-solid fa-check text-[9px] sm:text-xs"></i>
         </div>
-        <div class="leading-tight">
-          <p class="font-bold text-black text-[10px] sm:text-xs whitespace-nowrap">Data Pelanggan</p>
+        <div class="leading-tight w-full sm:w-auto min-w-0">
+          <p class="font-bold text-black text-[9px] sm:text-xs leading-tight sm:whitespace-nowrap">Data Pelanggan</p>
           <p class="text-[8px] sm:text-[10px] text-gray-400 leading-tight">Lengkap</p>
         </div>
       </div>
-      <div class="flex-1 h-[2px] bg-brand mx-1 sm:mx-3 min-w-[6px]"></div>
+      <div class="hidden sm:block flex-1 h-[2px] bg-brand mx-3 min-w-[6px]"></div>
 
       <!-- Step 3: Konfirmasi Pesanan -->
-      <div class="flex items-center gap-1 sm:gap-2 shrink-0">
-        <div class="w-6 h-6 sm:w-7 sm:h-7 rounded-full bg-brand text-white flex items-center justify-center font-bold text-xs shrink-0">
-          <i class="fa-solid fa-check text-[10px] sm:text-xs"></i>
+      <div class="relative flex flex-col sm:flex-row items-center gap-1 sm:gap-2 text-center sm:text-left min-w-0 px-0.5 sm:px-0 sm:shrink-0">
+        <div class="sm:hidden absolute top-[9px] left-1/2 w-full h-[2px] bg-brand z-0"></div>
+        <div class="relative z-10 w-5 h-5 sm:w-7 sm:h-7 rounded-full bg-brand text-white flex items-center justify-center font-bold text-[9px] sm:text-xs shrink-0">
+          <i class="fa-solid fa-check text-[9px] sm:text-xs"></i>
         </div>
-        <div class="leading-tight">
-          <p class="font-bold text-black text-[10px] sm:text-xs whitespace-nowrap">Konfirmasi</p>
+        <div class="leading-tight w-full sm:w-auto min-w-0">
+          <p class="font-bold text-black text-[9px] sm:text-xs leading-tight sm:whitespace-nowrap">Konfirmasi</p>
           <p class="text-[8px] sm:text-[10px] text-gray-400 leading-tight">Pesanan</p>
         </div>
       </div>
-      <div class="flex-1 h-[2px] bg-brand mx-1 sm:mx-3 min-w-[6px]"></div>
+      <div class="hidden sm:block flex-1 h-[2px] bg-brand mx-3 min-w-[6px]"></div>
 
       <!-- Step 4: Status Pengajuan (Aktif) -->
-      <div class="flex items-center gap-1 sm:gap-2 shrink-0">
-        <div class="w-6 h-6 sm:w-7 sm:h-7 rounded-full bg-amber-500 text-white flex items-center justify-center font-bold text-[10px] sm:text-xs shrink-0 shadow-sm animate-pulse">
-          <i class="fa-solid fa-clock text-[10px]"></i>
+      <div class="relative flex flex-col sm:flex-row items-center gap-1 sm:gap-2 text-center sm:text-left min-w-0 px-0.5 sm:px-0 sm:shrink-0">
+        <div class="relative z-10 w-5 h-5 sm:w-7 sm:h-7 rounded-full bg-amber-500 text-white flex items-center justify-center font-bold text-[9px] sm:text-xs shrink-0 shadow-sm animate-pulse">
+          <i class="fa-solid fa-clock text-[9px] sm:text-[10px]"></i>
         </div>
-        <div class="leading-tight">
-          <p class="font-bold text-amber-600 text-[10px] sm:text-xs whitespace-nowrap">Status</p>
+        <div class="leading-tight w-full sm:w-auto min-w-0">
+          <p class="font-bold text-amber-600 text-[9px] sm:text-xs leading-tight sm:whitespace-nowrap">Status</p>
           <p class="text-[8px] sm:text-[10px] text-amber-500 font-semibold leading-tight">Menunggu</p>
         </div>
       </div>
@@ -124,15 +127,18 @@
         <!-- Timeline Pelacakan Pengajuan Real-Time -->
         <div>
           <h3 class="text-xs font-extrabold uppercase tracking-wider text-gray-400 mb-4">Tahapan Pengajuan Pesanan</h3>
-          
-          <div class="relative pl-6 sm:pl-8 space-y-6 before:content-[''] before:absolute before:left-3 before:top-2 before:bottom-2 before:w-[2px] before:bg-gray-200">
-            
+
+          <div>
+
             <!-- Tahap 1: Pengajuan Diterima (Selesai) -->
-            <div class="relative">
-              <div class="absolute -left-6 sm:-left-8 top-0.5 w-6 h-6 rounded-full bg-emerald-600 text-white flex items-center justify-center text-xs font-bold ring-4 ring-white">
-                <i class="fa-solid fa-check text-[10px]"></i>
+            <div class="flex items-stretch gap-3.5">
+              <div class="w-6 flex flex-col items-center shrink-0">
+                <div class="w-6 h-6 rounded-full bg-emerald-600 text-white flex items-center justify-center text-xs font-bold shrink-0">
+                  <i class="fa-solid fa-check text-[10px]"></i>
+                </div>
+                <div class="w-0.5 flex-1 bg-emerald-200 my-1.5 min-h-[20px]"></div>
               </div>
-              <div>
+              <div class="flex-1 min-w-0 pb-6">
                 <p class="text-xs font-black text-black">1. Pengajuan Pesanan Diterima</p>
                 <p class="text-[11px] text-gray-500 mt-0.5">Data formulir pemesanan telah tersimpan di sistem Banterpool.</p>
                 <span class="inline-block mt-1 text-[10px] text-emerald-600 font-bold bg-emerald-50 px-2 py-0.5 rounded">
@@ -142,11 +148,14 @@
             </div>
 
             <!-- Tahap 2: Konfirmasi Admin (Sedang Berjalan) -->
-            <div class="relative">
-              <div class="absolute -left-6 sm:-left-8 top-0.5 w-6 h-6 rounded-full bg-amber-500 text-white flex items-center justify-center text-xs font-bold ring-4 ring-white animate-pulse">
-                <i class="fa-solid fa-arrows-rotate text-[10px]"></i>
+            <div class="flex items-stretch gap-3.5">
+              <div class="w-6 flex flex-col items-center shrink-0">
+                <div class="w-6 h-6 rounded-full bg-amber-500 text-white flex items-center justify-center text-xs font-bold shrink-0 animate-pulse">
+                  <i class="fa-solid fa-arrows-rotate text-[10px]"></i>
+                </div>
+                <div class="w-0.5 flex-1 bg-gray-200 my-1.5 min-h-[20px]"></div>
               </div>
-              <div>
+              <div class="flex-1 min-w-0 pb-6">
                 <p class="text-xs font-black text-amber-700">2. Konfirmasi & Validasi Admin (Sedang Berjalan)</p>
                 <p class="text-[11px] text-gray-600 mt-0.5">Admin Banterpool memverifikasi data dan menentukan titik ODP serta jadwal teknisi lapangan.</p>
                 <span class="inline-block mt-1 text-[10px] text-amber-700 font-semibold bg-amber-50 px-2 py-0.5 rounded border border-amber-200">
@@ -156,22 +165,27 @@
             </div>
 
             <!-- Tahap 3: Jadwal & Pemasangan Teknisi (Menunggu) -->
-            <div class="relative opacity-60">
-              <div class="absolute -left-6 sm:-left-8 top-0.5 w-6 h-6 rounded-full bg-gray-200 text-gray-500 flex items-center justify-center text-xs font-bold ring-4 ring-white">
-                <i class="fa-solid fa-wrench text-[10px]"></i>
+            <div class="flex items-stretch gap-3.5">
+              <div class="w-6 flex flex-col items-center shrink-0">
+                <div class="w-6 h-6 rounded-full bg-gray-200 text-gray-500 flex items-center justify-center text-xs font-bold shrink-0 opacity-60">
+                  <i class="fa-solid fa-wrench text-[10px]"></i>
+                </div>
+                <div class="w-0.5 flex-1 bg-gray-200 my-1.5 min-h-[20px]"></div>
               </div>
-              <div>
+              <div class="flex-1 min-w-0 pb-6 opacity-60">
                 <p class="text-xs font-bold text-gray-700">3. Kedatangan & Instalasi Teknisi</p>
                 <p class="text-[11px] text-gray-500 mt-0.5">Penarikan kabel optik dan konfigurasi modem ONT di rumah Anda sesuai jadwal yang disetujui.</p>
               </div>
             </div>
 
             <!-- Tahap 4: Aktivasi Layanan Selesai (Menunggu) -->
-            <div class="relative opacity-60">
-              <div class="absolute -left-6 sm:-left-8 top-0.5 w-6 h-6 rounded-full bg-gray-200 text-gray-500 flex items-center justify-center text-xs font-bold ring-4 ring-white">
-                <i class="fa-solid fa-wifi text-[10px]"></i>
+            <div class="flex items-start gap-3.5 opacity-60">
+              <div class="w-6 flex flex-col items-center shrink-0">
+                <div class="w-6 h-6 rounded-full bg-gray-200 text-gray-500 flex items-center justify-center text-xs font-bold shrink-0">
+                  <i class="fa-solid fa-wifi text-[10px]"></i>
+                </div>
               </div>
-              <div>
+              <div class="flex-1 min-w-0">
                 <p class="text-xs font-bold text-gray-700">4. Layanan Aktif & Pembayaran Pertama</p>
                 <p class="text-[11px] text-gray-500 mt-0.5">Koneksi internet siap digunakan dan bukti pembayaran diterbitkan setelah uji coba lancar.</p>
               </div>

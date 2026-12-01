@@ -118,6 +118,10 @@ class PelangganBaruPemesananTest extends TestCase
         $response->assertSee('Menunggu Konfirmasi Admin');
         $response->assertSee('Progres Pengajuan Layanan');
         $response->assertSee('Paket 30 Mbps');
+        $response->assertSee('id="order-print-proof"', false);
+        $response->assertSee('Bukti Pengajuan Pemesanan');
+        $response->assertSee('order-screen-only', false);
+        $response->assertSee('@media print', false);
         $response->assertDontSee('Pesan Layanan Lain');
     }
 

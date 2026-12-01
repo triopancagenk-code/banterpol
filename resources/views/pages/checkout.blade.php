@@ -16,52 +16,55 @@
     <p class="text-xs sm:text-sm text-gray-500 mt-1">Langkah terakhir untuk menikmati internet super cepat dari BANTERPOOL</p>
   </div>
 
-  <!-- Stepper Indicator -->
-  <div class="w-full mb-8 sm:mb-10 text-xs">
-    <div class="flex items-center justify-between w-full">
+  <!-- Stepper Indicator (sejajar lebar container Detail Pemesanan) -->
+  <div class="w-full grid grid-cols-1 lg:grid-cols-12 gap-6 sm:gap-8 mb-8 sm:mb-10 text-xs">
+    <div class="w-full lg:col-span-8 grid grid-cols-4 items-start sm:flex sm:items-center sm:justify-between">
       <!-- Step 1: Pilih Paket -->
-      <div class="flex items-center gap-1 sm:gap-2 shrink-0">
-        <div class="w-6 h-6 sm:w-7 sm:h-7 rounded-full bg-brand text-white flex items-center justify-center font-bold text-xs shrink-0">
-          <i class="fa-solid fa-check text-[10px] sm:text-xs"></i>
+      <div class="relative flex flex-col sm:flex-row items-center gap-1 sm:gap-2 text-center sm:text-left min-w-0 px-0.5 sm:px-0 sm:shrink-0">
+        <div class="sm:hidden absolute top-[9px] left-1/2 w-full h-[2px] bg-brand z-0"></div>
+        <div class="relative z-10 w-5 h-5 sm:w-7 sm:h-7 rounded-full bg-brand text-white flex items-center justify-center font-bold text-[9px] sm:text-xs shrink-0">
+          <i class="fa-solid fa-check text-[9px] sm:text-xs"></i>
         </div>
-        <div class="leading-tight">
-          <p class="font-bold text-black text-[10px] sm:text-xs whitespace-nowrap">Pilih Paket</p>
-          <p class="text-[8px] sm:text-[10px] text-gray-400 leading-tight truncate max-w-[55px] sm:max-w-none">{{ request('package_name', 'Paket 20 Mbps') }}</p>
+        <div class="leading-tight w-full sm:w-auto min-w-0">
+          <p class="font-bold text-black text-[9px] sm:text-xs leading-tight sm:whitespace-nowrap">Pilih Paket</p>
+          <p class="text-[8px] sm:text-[10px] text-gray-400 leading-tight truncate sm:max-w-none">{{ request('package_name', 'Paket 20 Mbps') }}</p>
         </div>
       </div>
-      <div class="flex-1 h-[2px] bg-brand mx-1 sm:mx-3 min-w-[6px]"></div>
+      <div class="hidden sm:block flex-1 h-[2px] bg-brand mx-2.5 min-w-[6px]"></div>
 
       <!-- Step 2: Data Pelanggan -->
-      <div class="flex items-center gap-1 sm:gap-2 shrink-0">
-        <div class="w-6 h-6 sm:w-7 sm:h-7 rounded-full bg-brand text-white flex items-center justify-center font-bold text-xs shrink-0">
-          <i class="fa-solid fa-check text-[10px] sm:text-xs"></i>
+      <div class="relative flex flex-col sm:flex-row items-center gap-1 sm:gap-2 text-center sm:text-left min-w-0 px-0.5 sm:px-0 sm:shrink-0">
+        <div class="sm:hidden absolute top-[9px] left-1/2 w-full h-[2px] bg-brand z-0"></div>
+        <div class="relative z-10 w-5 h-5 sm:w-7 sm:h-7 rounded-full bg-brand text-white flex items-center justify-center font-bold text-[9px] sm:text-xs shrink-0">
+          <i class="fa-solid fa-check text-[9px] sm:text-xs"></i>
         </div>
-        <div class="leading-tight">
-          <p class="font-bold text-black text-[10px] sm:text-xs whitespace-nowrap">Data Pelanggan</p>
+        <div class="leading-tight w-full sm:w-auto min-w-0">
+          <p class="font-bold text-black text-[9px] sm:text-xs leading-tight sm:whitespace-nowrap">Data Pelanggan</p>
           <p class="text-[8px] sm:text-[10px] text-gray-400 leading-tight">Lengkap</p>
         </div>
       </div>
-      <div class="flex-1 h-[2px] bg-brand mx-1 sm:mx-3 min-w-[6px]"></div>
+      <div class="hidden sm:block flex-1 h-[2px] bg-brand mx-2.5 min-w-[6px]"></div>
 
       <!-- Step 3: Konfirmasi Pesanan -->
-      <div class="flex items-center gap-1 sm:gap-2 shrink-0">
-        <div class="w-6 h-6 sm:w-7 sm:h-7 rounded-full bg-brand text-white flex items-center justify-center font-bold text-[10px] sm:text-xs shrink-0">
+      <div class="relative flex flex-col sm:flex-row items-center gap-1 sm:gap-2 text-center sm:text-left min-w-0 px-0.5 sm:px-0 sm:shrink-0">
+        <div class="sm:hidden absolute top-[9px] left-1/2 w-full h-[2px] bg-gray-200 z-0"></div>
+        <div class="relative z-10 w-5 h-5 sm:w-7 sm:h-7 rounded-full bg-brand text-white flex items-center justify-center font-bold text-[9px] sm:text-xs shrink-0">
           3
         </div>
-        <div class="leading-tight">
-          <p class="font-bold text-black text-[10px] sm:text-xs whitespace-nowrap">Konfirmasi</p>
+        <div class="leading-tight w-full sm:w-auto min-w-0">
+          <p class="font-bold text-black text-[9px] sm:text-xs leading-tight sm:whitespace-nowrap">Konfirmasi</p>
           <p class="text-[8px] sm:text-[10px] text-gray-400 leading-tight">Pesanan</p>
         </div>
       </div>
-      <div class="flex-1 h-[2px] bg-gray-200 mx-1 sm:mx-3 min-w-[6px]"></div>
+      <div class="hidden sm:block flex-1 h-[2px] bg-gray-200 mx-2.5 min-w-[6px]"></div>
 
       <!-- Step 4: Status Pengajuan -->
-      <div class="flex items-center gap-1 sm:gap-2 shrink-0">
-        <div class="w-6 h-6 sm:w-7 sm:h-7 rounded-full border border-black text-black flex items-center justify-center font-bold text-[10px] sm:text-xs shrink-0">
+      <div class="relative flex flex-col sm:flex-row items-center gap-1 sm:gap-2 text-center sm:text-left min-w-0 px-0.5 sm:px-0 sm:shrink-0">
+        <div class="relative z-10 w-5 h-5 sm:w-7 sm:h-7 rounded-full bg-white sm:bg-transparent border border-black text-black flex items-center justify-center font-bold text-[9px] sm:text-xs shrink-0">
           4
         </div>
-        <div class="leading-tight">
-          <p class="font-bold text-gray-400 text-[10px] sm:text-xs whitespace-nowrap">Status</p>
+        <div class="leading-tight w-full sm:w-auto min-w-0">
+          <p class="font-bold text-gray-400 text-[9px] sm:text-xs leading-tight sm:whitespace-nowrap">Status</p>
           <p class="text-[8px] sm:text-[10px] text-gray-400 leading-tight">Pengajuan</p>
         </div>
       </div>

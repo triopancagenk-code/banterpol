@@ -94,12 +94,59 @@ class HomeController extends Controller
             }
         }
 
-        // Otomatis sinkronkan pesanan selesai agar tagihan terbit
-        BillingService::syncCompletedOrdersWithoutBills();
-
         $user = auth()->user();
         $statusFilter = $request->input('status', 'all');
         $search = $request->input('q', '');
+
+        $isAdminUser = $user && ($user->isAdmin() || $user->role === 'admin' || $user->role === 'direktur');
+        $rawPreviewEmail = trim((string) $request->input('customer_email', ''));
+        $rawPreviewOrderId = (int) $request->input('order_id', 0);
+        $hasExplicitPreview = ($rawPreviewEmail !== '' && $rawPreviewEmail !== '-') || $rawPreviewOrderId > 0;
+
+        // Jika Admin masuk ke Web Pelanggan (/tagihan) tanpa pratinjau pelanggan tertentu,
+        // halaman tagihan dikosongkan karena daftar seluruh tagihan hanya untuk akun masing-masing pelanggan / Admin Panel.
+        if ($isAdminUser && !$hasExplicitPreview) {
+            $activeBill = [
+                'id' => '-',
+                'package_name' => '-',
+                'speed' => '-',
+                'period' => '-',
+                'due_date' => '-',
+                'bill_date' => '-',
+                'price' => '0',
+                'tax' => '0',
+                'total' => '0',
+                'total_raw' => 0,
+                'virtual_account' => '-',
+                'status' => 'Lunas',
+                'has_unpaid' => false,
+            ];
+            $historyBills = [];
+            $bills = [];
+            $counts = [
+                'all' => 0,
+                'menunggu' => 0,
+                'belum_bayar' => 0,
+                'lunas' => 0,
+                'jatuh_tempo' => 0,
+            ];
+            $isAdminPreview = false;
+            $adminPreviewCustomer = null;
+            $availablePreviewCustomers = [];
+            $inProgressOrder = null;
+            $isNewlyPaidCustomer = false;
+            $nextBillMonthName = null;
+            $nextBillDateFormatted = null;
+
+            return view('pages.tagihan', compact(
+                'activeBill', 'historyBills', 'bills', 'statusFilter', 'search', 'counts',
+                'isAdminPreview', 'adminPreviewCustomer', 'availablePreviewCustomers', 'inProgressOrder',
+                'isNewlyPaidCustomer', 'nextBillMonthName', 'nextBillDateFormatted'
+            ));
+        }
+
+        // Otomatis sinkronkan pesanan selesai agar tagihan terbit
+        BillingService::syncCompletedOrdersWithoutBills();
 
         $isAdminPreview = false;
         $adminPreviewCustomer = null;
@@ -111,58 +158,52 @@ class HomeController extends Controller
         $targetUserId = null;
 
         // 1. Cek parameter eksplisit di URL query
-        if ($request->has('customer_email')) {
-            $targetEmail = $request->input('customer_email');
+        if ($rawPreviewEmail !== '' && $rawPreviewEmail !== '-') {
+            $targetEmail = $rawPreviewEmail;
         }
-        if ($request->has('order_id')) {
-            $targetOrderId = (int) $request->input('order_id');
+        if ($rawPreviewOrderId > 0) {
+            $targetOrderId = $rawPreviewOrderId;
         }
 
         // 2. Tentukan target pelanggan yang tagihannya sedang dilihat
-        if ($user && ($user->isAdmin() || $user->role === 'admin' || $user->role === 'direktur')) {
-            $hasOwnBills = Bill::where('user_id', $user->id)->orWhere('customer_email', $user->email)->exists();
-            if (!$hasOwnBills) {
-                // Admin sedang meninjau POV Pelanggan (Mode Pratinjau Admin)
-                $isAdminPreview = true;
+        if ($isAdminUser) {
+            // Admin meninjau POV Pelanggan tertentu via parameter eksplisit
+            $isAdminPreview = true;
 
-                $availablePreviewCustomers = Bill::select('customer_name', 'customer_email', 'customer_phone', 'order_id')
-                    ->latest('id')
-                    ->get()
-                    ->unique(function ($item) {
-                        return $item->customer_email ?: $item->customer_name;
-                    })
-                    ->values();
+            $availablePreviewCustomers = Bill::select('customer_name', 'customer_email', 'customer_phone', 'order_id')
+                ->whereNotNull('customer_email')
+                ->where('customer_email', '!=', '')
+                ->where('customer_email', '!=', '-')
+                ->latest('id')
+                ->get()
+                ->unique(function ($item) {
+                    return $item->order_id ?: ($item->customer_email . '|' . $item->customer_name);
+                })
+                ->values();
 
-                if (empty($targetEmail) && empty($targetOrderId)) {
-                    $selectedCust = $availablePreviewCustomers->first();
-                    if ($selectedCust) {
-                        $targetEmail = $selectedCust->customer_email;
-                        $targetName = $selectedCust->customer_name;
-                        $targetPhone = $selectedCust->customer_phone;
-                        $targetOrderId = $selectedCust->order_id;
+            $selectedCust = Bill::where(function ($q) use ($targetEmail, $targetOrderId) {
+                    if ($targetOrderId) {
+                        $q->where('order_id', $targetOrderId);
+                    } elseif ($targetEmail) {
+                        $q->where('customer_email', $targetEmail);
                     }
-                } else {
-                    $selectedCust = $availablePreviewCustomers->first(function ($c) use ($targetEmail, $targetOrderId) {
-                        return ($targetEmail && $c->customer_email === $targetEmail) || ($targetOrderId && $c->order_id === $targetOrderId);
-                    });
-                    if ($selectedCust) {
-                        $targetName = $selectedCust->customer_name;
-                        $targetPhone = $selectedCust->customer_phone;
-                    }
-                }
+                })
+                ->latest('id')
+                ->first(['customer_name', 'customer_email', 'customer_phone', 'order_id']);
 
-                if ($targetName || $targetEmail) {
-                    $adminPreviewCustomer = [
-                        'name' => $targetName ?: 'Pelanggan',
-                        'email' => $targetEmail ?: '-',
-                        'phone' => $targetPhone ?: '-',
-                    ];
-                }
-            } else {
-                $targetUserId = $user->id;
-                $targetEmail = $user->email;
-                $targetName = $user->name;
-                $targetPhone = $user->phone;
+            if ($selectedCust) {
+                $targetName = $selectedCust->customer_name;
+                $targetPhone = $selectedCust->customer_phone;
+                $targetEmail = $targetEmail ?: $selectedCust->customer_email;
+                $targetOrderId = $targetOrderId ?: $selectedCust->order_id;
+            }
+
+            if ($targetName || $targetEmail) {
+                $adminPreviewCustomer = [
+                    'name' => $targetName ?: 'Pelanggan',
+                    'email' => ($targetEmail && $targetEmail !== '-') ? $targetEmail : '-',
+                    'phone' => ($targetPhone && $targetPhone !== '-') ? $targetPhone : '-',
+                ];
             }
         } elseif ($user) {
             // User adalah Pelanggan (Customer)
@@ -217,8 +258,12 @@ class HomeController extends Controller
         }
 
         // 4. Ambil seluruh tagihan milik pelanggan ini dari database (HANYA jika pesanan terkait sudah 'Selesai' / aktif)
+        $hasValidEmail = !empty($targetEmail) && trim((string) $targetEmail) !== '-';
+        $hasValidName = !empty($targetName) && trim((string) $targetName) !== '-';
+        $hasValidPhone = !empty($targetPhone) && trim((string) $targetPhone) !== '-';
+
         $userAllBills = Bill::activeForMonitoring()
-            ->where(function ($query) use ($targetEmail, $targetName, $targetPhone, $targetOrderId, $targetUserId, $user, $isAdminPreview) {
+            ->where(function ($query) use ($targetEmail, $targetName, $targetPhone, $targetOrderId, $hasValidEmail, $hasValidName, $hasValidPhone, $user, $isAdminPreview) {
                 if ($user && !$isAdminPreview) {
                     $query->where('user_id', $user->id)
                           ->orWhereHas('order', function ($oq) use ($user) {
@@ -227,13 +272,13 @@ class HomeController extends Controller
                     if (!empty($targetOrderId)) {
                         $query->orWhere('order_id', $targetOrderId);
                     }
-                    if (!empty($targetEmail)) {
+                    if ($hasValidEmail) {
                         $query->orWhere('customer_email', $targetEmail);
                     }
-                    if (!empty($targetName)) {
+                    if ($hasValidName) {
                         $query->orWhere('customer_name', $targetName);
                     }
-                    if (!empty($targetPhone)) {
+                    if ($hasValidPhone) {
                         $query->orWhere('customer_phone', $targetPhone);
                     }
                 } else {
@@ -242,16 +287,16 @@ class HomeController extends Controller
                         $query->where('order_id', $targetOrderId);
                         $matched = true;
                     }
-                    if (!empty($targetEmail)) {
+                    if ($hasValidEmail) {
                         $matched ? $query->orWhere('customer_email', $targetEmail) : $query->where('customer_email', $targetEmail);
                         $matched = true;
                     }
-                    if (!empty($targetName)) {
-                        $matched ? $query->orWhere('customer_name', $targetName) : $query->where('customer_name', $targetName);
+                    if (!$matched && $hasValidName) {
+                        $query->where('customer_name', $targetName);
                         $matched = true;
                     }
-                    if (!empty($targetPhone)) {
-                        $matched ? $query->orWhere('customer_phone', $targetPhone) : $query->where('customer_phone', $targetPhone);
+                    if (!$matched && $hasValidPhone) {
+                        $query->where('customer_phone', $targetPhone);
                         $matched = true;
                     }
                     if (!$matched) {
@@ -267,11 +312,11 @@ class HomeController extends Controller
         // Cek apakah pelanggan memiliki pesanan yang masih dalam proses pemasangan (belum selesai)
         $inProgressOrder = null;
         if ($user && !$isAdminPreview) {
-            $inProgressOrder = Order::where(function ($q) use ($user, $targetOrderId, $targetEmail, $targetPhone) {
+            $inProgressOrder = Order::where(function ($q) use ($user, $targetOrderId, $targetEmail, $targetPhone, $hasValidEmail, $hasValidPhone) {
                 $q->where('user_id', $user->id);
                 if (!empty($targetOrderId)) $q->orWhere('id', $targetOrderId);
-                if (!empty($targetEmail)) $q->orWhere('customer_email', $targetEmail);
-                if (!empty($targetPhone)) $q->orWhere('customer_phone', $targetPhone);
+                if ($hasValidEmail) $q->orWhere('customer_email', $targetEmail);
+                if ($hasValidPhone) $q->orWhere('customer_phone', $targetPhone);
             })->whereNotIn('status', ['Selesai', 'Selesai / Aktif', 'Aktif', 'Dibatalkan'])->latest('id')->first();
         }
 

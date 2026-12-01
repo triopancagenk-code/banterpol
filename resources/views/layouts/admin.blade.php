@@ -119,7 +119,10 @@
                   $ordersCount = $counts['all'];
               } else {
                   $ordersCount = \App\Models\Order::where('order_number', 'not like', 'PLG-%')
-                      ->where('admin_notes', 'not like', '%input manual Admin%')
+                      ->where(function ($n) {
+                          $n->whereNull('admin_notes')
+                            ->orWhere('admin_notes', 'not like', '%input manual Admin%');
+                      })
                       ->count();
               }
           } catch (\Exception $e) {}

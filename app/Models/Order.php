@@ -180,13 +180,21 @@ class Order extends Model
 
     /**
      * Scope query untuk Data Pelanggan.
-     * - Akun ThreeFive: Menampilkan SEMUA data pelanggan.
+     * Alur bisnis:
+     * - Pesanan baru masuk ke Monitoring Pesanan terlebih dahulu.
+     * - Pesanan yang belum berstatus 'Selesai' BELUM masuk ke Data Pelanggan.
+     * - Ketika status pesanan sudah 'Selesai' (atau aktif/isolir), pesanan MASUK ke Data Pelanggan.
+     * - Akun ThreeFive: Menampilkan SEMUA data pelanggan terdaftar.
      * - Akun Banterpool: Khusus hanya data pelanggan Banterpool.
      */
     public function scopeForCustomerData($query)
     {
         $query->where(function ($q) {
-            $q->whereNotIn('status', ['Dibatalkan', 'dibatalkan', 'batal', 'Batal']);
+            $q->whereIn('status', ['Selesai', 'Selesai / Aktif', 'Aktif', 'selesai', 'aktif', 'Non-Aktif', 'non-aktif', 'Isolir', 'isolir'])
+              ->orWhere(function ($sub) {
+                  $sub->where('order_number', 'like', 'PLG-%')
+                      ->whereNotIn('status', ['Menunggu Konfirmasi', 'Jadwal Pemasangan', 'Jadwal Teknisi', 'Sedang Dipasang', 'Kendala Lapangan', 'Dibatalkan', 'dibatalkan', 'batal', 'Batal']);
+              });
         });
 
         // Filter khusus: jika admin yang sedang login adalah akun Banterpool, batasi hanya pelanggan Banterpool
@@ -232,7 +240,7 @@ class Order extends Model
         }
 
         if (str_starts_with((string) $this->order_number, 'PLG-')) {
-            return !in_array($this->status, ['Menunggu Konfirmasi', 'Jadwal Teknisi', 'Sedang Dipasang', 'Kendala Lapangan', 'Dibatalkan']);
+            return !in_array($st, ['menunggu konfirmasi', 'jadwal pemasangan', 'jadwal teknisi', 'sedang dipasang', 'kendala lapangan', 'dibatalkan', 'batal']);
         }
 
         return false;
