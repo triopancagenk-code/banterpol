@@ -5,10 +5,43 @@ namespace App\Services;
 use App\Models\Bill;
 use App\Models\Order;
 use App\Models\User;
+use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Schema;
 
 class BillingService
 {
+    /**
+     * Cek apakah kolom bill_type sudah tersedia di tabel bills.
+     */
+    public static function hasBillTypeColumn(): bool
+    {
+        try {
+            return Schema::hasColumn('bills', 'bill_type');
+        } catch (\Throwable $e) {
+            return false;
+        }
+    }
+
+    /**
+     * Memastikan kolom bill_type tersedia di tabel bills (self-healing migration).
+     */
+    public static function ensureBillTypeColumnExists(): bool
+    {
+        try {
+            if (!Schema::hasColumn('bills', 'bill_type')) {
+                Schema::table('bills', function (Blueprint $table) {
+                    $table->string('bill_type', 30)->default('monthly')->after('bill_number')->index();
+                });
+            }
+            return true;
+        } catch (\Throwable $e) {
+            Log::warning('Self-healing check kolom bill_type: ' . $e->getMessage());
+            return self::hasBillTypeColumn();
+        }
+    }
+
     /**
      * Parsing string tanggal jatuh tempo ke objek Carbon (batas pembayaran maksimal tanggal 20).
      */
@@ -99,6 +132,127 @@ class BillingService
     }
 
     /**
+     * Menerbitkan catatan Pembayaran Pemasangan ketika status pemasangan pelanggan baru selesai.
+     * Terpisah dari tagihan bulanan rutin (menggunakan nomor PSG-YYYYMM-XXX dan bill_type = 'installation').
+     */
+    public static function generateInstallationBillForOrder(Order $order, bool $respectOrderPaidStatus = false): ?Bill
+    {
+        if (in_array(strtolower(trim((string) $order->status)), ['dibatalkan', 'batal'])) {
+            return null;
+        }
+
+        // Hanya terbitkan ketika status pemasangan sudah Selesai / Aktif (bukan saat masih menunggu / dipasang)
+        if (!$order->isCompletedCustomer()) {
+            return null;
+        }
+
+        // Untuk pelanggan migrasi/lama (PLG-), gunakan alur tagihan bulanan standar
+        if (str_starts_with((string) $order->order_number, 'PLG-') || str_starts_with((string) $order->order_number, 'BTR-PLG-')) {
+            return self::generateBillForOrder($order);
+        }
+
+        // Pastikan idempoten: jika pembayaran/tagihan untuk order ini sudah ada, kembalikan yang ada
+        $existingBill = Bill::where('order_id', $order->id)->first();
+        if ($existingBill) {
+            return $existingBill;
+        }
+
+        $hasBillType = self::ensureBillTypeColumnExists();
+        $now = now('Asia/Jakarta');
+
+        // Nomor referensi pembayaran pemasangan unik: PSG-YYYYMM-XXX
+        $prefix = 'PSG-' . $now->format('Ym') . '-';
+        $latestBill = Bill::where('bill_number', 'like', "{$prefix}%")
+            ->orderBy('id', 'desc')
+            ->first();
+
+        $nextSeq = 1;
+        if ($latestBill) {
+            $parts = explode('-', $latestBill->bill_number);
+            $lastPart = end($parts);
+            if (is_numeric($lastPart)) {
+                $nextSeq = (int) $lastPart + 1;
+            }
+        }
+
+        $billNumber = $prefix . str_pad($nextSeq, 3, '0', STR_PAD_LEFT);
+        while (Bill::where('bill_number', $billNumber)->exists()) {
+            $nextSeq++;
+            $billNumber = $prefix . str_pad($nextSeq, 3, '0', STR_PAD_LEFT);
+        }
+
+        $packageName = $order->package_name ?: 'Paket 20 Mbps';
+        $basePrice = (float) $order->price;
+        if ($basePrice <= 0) {
+            if (str_contains($packageName, '50')) {
+                $basePrice = 220000;
+            } elseif (str_contains($packageName, '30')) {
+                $basePrice = 165000;
+            } else {
+                $basePrice = 110000;
+            }
+        }
+
+        $installFee = (float) ($order->installation_fee ?? 0);
+        $amount = $basePrice + $installFee;
+        $tax = (float) ($order->tax ?? 0);
+        $total = ((float) $order->total > 0) ? (float) $order->total : ($amount + $tax);
+
+        $speed = $order->speed;
+        if (empty($speed)) {
+            if (str_contains($packageName, '50')) {
+                $speed = '50 Mbps';
+            } elseif (str_contains($packageName, '30')) {
+                $speed = '30 Mbps';
+            } else {
+                $speed = '20 Mbps';
+            }
+        }
+
+        $userId = $order->user_id;
+        if (!$userId && !empty($order->customer_email) && $order->customer_email !== '-') {
+            $userId = User::where('email', $order->customer_email)->value('id');
+        }
+
+        $billDateStr = $now->translatedFormat('d M Y');
+        $dueDateStr = !empty($order->installation_date)
+            ? Carbon::parse($order->installation_date)->translatedFormat('d M Y')
+            : $now->translatedFormat('d M Y');
+
+        $isPaid = $respectOrderPaidStatus && strtolower(trim((string) $order->payment_status)) === 'lunas';
+
+        $data = [
+            'user_id' => $userId,
+            'bill_number' => $billNumber,
+            'order_id' => $order->id,
+            'customer_name' => $order->customer_name,
+            'customer_phone' => $order->customer_phone,
+            'customer_email' => $order->customer_email,
+            'address' => $order->address,
+            'package_name' => $packageName,
+            'speed' => $speed,
+            'period' => 'Biaya Pemasangan Baru (' . ($order->order_number ?: $now->translatedFormat('M Y')) . ')',
+            'due_date' => $dueDateStr,
+            'bill_date' => $billDateStr,
+            'amount' => $amount,
+            'tax' => $tax,
+            'total' => $total,
+            'status' => $isPaid ? 'Lunas' : 'Belum Bayar',
+            'payment_method' => $order->payment_method,
+            'paid_at' => $isPaid ? $now : null,
+            'collected_by' => $isPaid ? 'Verifikasi Admin' : null,
+            'receipt_number' => $isPaid ? ('KWT-' . $now->format('Ym') . '-' . rand(100, 999)) : null,
+            'collector_notes' => 'Pembayaran pemasangan baru (' . $packageName . ') - bukan tagihan bulanan.',
+        ];
+
+        if ($hasBillType) {
+            $data['bill_type'] = 'installation';
+        }
+
+        return Bill::create($data);
+    }
+
+    /**
      * Menerbitkan tagihan pertama untuk pesanan baru / pendaftaran langganan.
      * Terbit tanggal 05, batas pembayaran maksimal selalu tanggal 20.
      */
@@ -181,7 +335,9 @@ class BillingService
         // Status: jika hari ini sudah melewati tanggal 20, status Jatuh Tempo, sebaliknya Belum Bayar
         $status = ($now->day > 20) ? 'Jatuh Tempo' : 'Belum Bayar';
 
-        $bill = Bill::create([
+        $hasBillType = self::ensureBillTypeColumnExists();
+
+        $billData = [
             'user_id' => $userId,
             'bill_number' => $billNumber,
             'order_id' => $order->id,
@@ -199,7 +355,13 @@ class BillingService
             'total' => $total,
             'status' => $status,
             'collector_notes' => 'Tagihan langganan. Terbit tanggal 05, batas bayar maksimal tanggal 20 (' . $dueDateStr . ').',
-        ]);
+        ];
+
+        if ($hasBillType) {
+            $billData['bill_type'] = 'monthly';
+        }
+
+        $bill = Bill::create($billData);
 
         return $bill;
     }
@@ -322,11 +484,23 @@ class BillingService
             // Monitoring Tagihan mengikuti Data Pelanggan:
             // Seluruh pelanggan yang terdaftar di Data Pelanggan diterbitkan tagihan bulanan pada bulan berjalan.
 
-            // Cari apakah sudah ada tagihan untuk pelanggan ini pada bulan berjalan berdasarkan order_id unik
+            // Cari apakah sudah ada tagihan / pembayaran pemasangan untuk pelanggan ini pada bulan berjalan berdasarkan order_id unik
+            $monthPrefixInstall = 'PSG-' . $month->format('Ym') . '-';
+            $hasBillType = self::hasBillTypeColumn();
+
             $existingBill = Bill::where('order_id', $customer->id)
-                ->where(function ($q) use ($dueDateStr, $month) {
+                ->where(function ($q) use ($dueDateStr, $month, $monthPrefixInstall, $hasBillType) {
                     $q->where('due_date', $dueDateStr)
-                      ->orWhere('period', 'like', '%' . $month->translatedFormat('M Y') . '%');
+                      ->orWhere('period', 'like', '%' . $month->translatedFormat('M Y') . '%')
+                      ->orWhere('bill_number', 'like', "{$monthPrefixInstall}%");
+
+                    if ($hasBillType) {
+                        $q->orWhere(function ($instQ) use ($month) {
+                            $instQ->where('bill_type', 'installation')
+                                  ->whereYear('created_at', $month->year)
+                                  ->whereMonth('created_at', $month->month);
+                        });
+                    }
                 })->first();
 
             // Jika belum ada berdasarkan order_id, cari apakah ada tagihan manual (order_id null) milik pelanggan ini
@@ -350,6 +524,9 @@ class BillingService
             }
 
             if ($existingBill) {
+                    if ($existingBill->isInstallationBill()) {
+                        continue;
+                    }
                     // Update due_date jika masih format tanggal lama
                     if (!preg_match('/^20\s+/i', (string) $existingBill->due_date)) {
                         $existingBill->due_date = $dueDateStr;
@@ -441,6 +618,9 @@ class BillingService
         $updated = 0;
 
         foreach ($bills as $bill) {
+            if ($bill->isInstallationBill()) {
+                continue;
+            }
             $due = self::parseDueDate((string) $bill->due_date);
             if ($now->greaterThan($due->endOfDay())) {
                 $bill->status = 'Jatuh Tempo';
@@ -485,6 +665,9 @@ class BillingService
         $bills = Bill::all();
         $updated = 0;
         foreach ($bills as $bill) {
+            if ($bill->isInstallationBill()) {
+                continue;
+            }
             $oldDue = trim((string) $bill->due_date);
             if (!empty($oldDue) && !preg_match('/^20\s+/i', $oldDue)) {
                 $bill->due_date = preg_replace('/^\d{1,2}\s+/', '20 ', $oldDue);

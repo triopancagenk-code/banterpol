@@ -350,11 +350,15 @@ class HomeController extends Controller
         $userPaidBills = $userAllBills->where('status', 'Lunas');
 
         if ($activeBillModel) {
+            $isActiveInst = $activeBillModel->isInstallationBill();
             $activeBill = [
                 'id' => $activeBillModel->bill_number,
+                'bill_type' => $isActiveInst ? 'installation' : 'monthly',
+                'is_installation' => $isActiveInst,
+                'order_status' => $activeBillModel->order?->status,
                 'package_name' => $activeBillModel->package_name,
                 'speed' => $activeBillModel->speed ?? '20 Mbps',
-                'period' => 'Periode ' . $activeBillModel->period,
+                'period' => $isActiveInst ? $activeBillModel->period : ('Periode ' . $activeBillModel->period),
                 'due_date' => $activeBillModel->due_date,
                 'bill_date' => $activeBillModel->bill_date,
                 'price' => number_format($activeBillModel->amount, 0, ',', '.'),
@@ -368,6 +372,9 @@ class HomeController extends Controller
         } else {
             $activeBill = [
                 'id' => '-',
+                'bill_type' => 'monthly',
+                'is_installation' => false,
+                'order_status' => null,
                 'package_name' => '-',
                 'speed' => '-',
                 'period' => '-',
@@ -386,8 +393,12 @@ class HomeController extends Controller
         // Susun daftar tagihan terstruktur seperti pada POV Admin dan Direktur
         $allBillsData = $userAllBills->map(function ($b) {
             $vaNumber = $b->virtual_account;
+            $isInst = $b->isInstallationBill();
             return [
                 'id' => $b->bill_number,
+                'bill_type' => $isInst ? 'installation' : 'monthly',
+                'is_installation' => $isInst,
+                'order_status' => $b->order?->status,
                 'customer_name' => $b->customer_name,
                 'customer_phone' => $b->customer_phone,
                 'virtual_account' => $vaNumber,
@@ -407,13 +418,17 @@ class HomeController extends Controller
                 'created_at' => $b->created_at ? $b->created_at->format('Y-m-d H:i') : '-',
                 'paid_date' => $b->paid_at ? \Carbon\Carbon::parse($b->paid_at)->translatedFormat('d M Y') : '-',
                 'address' => $b->address,
-                'odp' => 'ODP-CLK-01',
+                'odp' => $b->order?->assigned_odp ?? 'ODP-CLK-01',
             ];
         });
 
         // Filter tab dan pencarian seperti POV Admin & Direktur
         $bills = $allBillsData->filter(function ($item) use ($statusFilter, $search) {
-            $matchStatus = ($statusFilter === 'all') || ($item['status'] === $statusFilter);
+            if ($statusFilter === 'installation') {
+                $matchStatus = !empty($item['is_installation']);
+            } else {
+                $matchStatus = ($statusFilter === 'all') || ($item['status'] === $statusFilter);
+            }
             $matchSearch = empty($search) ||
                 (stripos($item['package_name'], $search) !== false) ||
                 (stripos($item['id'], $search) !== false) ||
@@ -428,6 +443,7 @@ class HomeController extends Controller
 
         $counts = [
             'all' => $allBillsData->count(),
+            'pemasangan' => $allBillsData->where('is_installation', true)->count(),
             'menunggu' => $allBillsData->where('status', 'Menunggu Verifikasi')->count(),
             'belum_bayar' => $allBillsData->where('status', 'Belum Bayar')->count(),
             'lunas' => $allBillsData->where('status', 'Lunas')->count(),
@@ -511,6 +527,7 @@ class HomeController extends Controller
 
         $billData = [
             'invoice' => $invoice ?? ('INV-' . date('Ym') . '-0001'),
+            'is_installation' => $dbBill ? $dbBill->isInstallationBill() : false,
             'virtual_account' => $vaNumber,
             'customer_name' => $customerName,
             'package_name' => $dbBill ? $dbBill->package_name : $request->input('package', 'Paket WiFi Banterpool'),
@@ -558,7 +575,14 @@ class HomeController extends Controller
             $bill->status = 'Lunas';
             $bill->paid_at = now('Asia/Jakarta');
             $bill->payment_method = $paymentMethod;
+            if (empty($bill->receipt_number)) {
+                $bill->receipt_number = 'KWT-' . date('Ym') . '-' . rand(100, 999);
+            }
             $bill->save();
+
+            if ($bill->order_id) {
+                Order::where('id', $bill->order_id)->update(['payment_status' => 'Lunas']);
+            }
 
             // Tagihan bulan selanjutnya akan diterbitkan otomatis pada tanggal 5 bulan depan
             Bill::where(function ($q) use ($bill) {
@@ -701,9 +725,9 @@ class HomeController extends Controller
                     ]
                 );
 
-                // Pada monitoring tagihan, tetap munculkan tagihan untuk bulan ini jika status pesanan selesai
+                // Terbitkan Pembayaran Pemasangan hanya jika pesanan sudah langsung berstatus Selesai
                 if ($order->status === 'Selesai') {
-                    BillingService::generateBillForOrder($order);
+                    BillingService::generateInstallationBillForOrder($order, false);
                 }
 
                 session([

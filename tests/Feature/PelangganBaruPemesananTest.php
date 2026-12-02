@@ -2,8 +2,10 @@
 
 namespace Tests\Feature;
 
+use App\Models\Bill;
 use App\Models\Order;
 use App\Models\User;
+use App\Services\BillingService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
@@ -75,7 +77,8 @@ class PelangganBaruPemesananTest extends TestCase
         $response->assertSee('Menunggu Konfirmasi Admin');
         $response->assertSee('Tidak Dikenakan Biaya Saat Ini');
         $response->assertSee($order->order_number);
-        $response->assertSee('order-stepper--spacious', false);
+        $response->assertSee('order-stepper', false);
+        $response->assertSee('lg:col-span-8', false);
         $response->assertSee('grid-template-columns: repeat(4, minmax(0, 1fr))', false);
     }
 
@@ -363,5 +366,144 @@ class PelangganBaruPemesananTest extends TestCase
         $response = $this->actingAs($user)->get(route('tagihan'));
         $response->assertStatus(200);
         $response->assertDontSee(route('paket'));
+    }
+
+    public function test_installation_bill_appears_in_admin_and_customer_only_after_status_selesai(): void
+    {
+        $admin = User::factory()->create(['role' => 'admin']);
+        $technician = User::factory()->create(['role' => 'technician', 'name' => 'Teknisi Uji']);
+        $user = $this->createCustomerUser();
+
+        // 1. Pelanggan baru memesan berlangganan via payment.status (status awal: Menunggu Konfirmasi)
+        $orderResp = $this->actingAs($user)->get(route('payment.status', [
+            'name' => 'Budi Santoso',
+            'phone' => '081298765432',
+            'email' => 'budi@example.com',
+            'id_card_number' => '3302010101900001',
+            'address' => 'Jl. Merdeka No. 10, Purwokerto',
+            'package_name' => 'Paket 20 Mbps',
+            'package_speed' => '20 Mbps',
+            'package_price' => '110.000',
+            'installation_date' => now()->addDays(2)->format('Y-m-d'),
+            'installation_time' => 'pagi',
+        ]));
+        $orderResp->assertStatus(200);
+
+        $order = Order::where('user_id', $user->id)->latest('id')->first();
+        $this->assertNotNull($order);
+        $this->assertEquals('Menunggu Konfirmasi', $order->status);
+
+        // Sebelum pemasangan Selesai: BELUM ada tagihan di DB, Admin Monitoring Tagihan, Data Pelanggan, maupun Tagihan Pelanggan
+        $this->assertNull(Bill::where('order_id', $order->id)->first());
+        $this->assertFalse($user->isSubscribed());
+
+        $adminPelangganBefore = $this->actingAs($admin)->get(route('admin.pelanggan'));
+        $adminPelangganBefore->assertOk();
+        $this->assertFalse($adminPelangganBefore->viewData('customers')->contains('id', $order->id));
+
+        $adminTagihanBefore = $this->actingAs($admin)->get(route('admin.tagihan'));
+        $adminTagihanBefore->assertOk();
+        $this->assertCount(0, $adminTagihanBefore->viewData('bills'));
+        $adminTagihanBefore->assertSee('Tidak ada tagihan yang cocok dengan filter atau pencarian.');
+
+        $custTagihanBefore = $this->actingAs($user)->get(route('tagihan'));
+        $custTagihanBefore->assertOk();
+        $custTagihanBefore->assertSee('Belum ada tagihan aktif sebelum pemasangan selesai.');
+
+        // 2. Teknisi/Admin mengubah status pemasangan menjadi Selesai
+        $this->actingAs($technician)->post(route('teknisi.pemasangan.status', $order->id), [
+            'status' => 'Selesai',
+            'technician_notes' => 'Instalasi tuntas',
+        ])->assertRedirect();
+
+        $order->refresh();
+        $this->assertEquals('Selesai', $order->status);
+
+        // Sekarang catatan Pembayaran Pemasangan BARU terbit
+        $installBill = Bill::where('order_id', $order->id)->first();
+        $this->assertNotNull($installBill);
+        $this->assertEquals('installation', $installBill->bill_type);
+        $this->assertTrue($installBill->isInstallationBill());
+        $this->assertStringStartsWith('PSG-', $installBill->bill_number);
+        $this->assertEquals('Belum Bayar', $installBill->status);
+        $this->assertEquals(110000, (float) $installBill->total);
+
+        // Muncul pada sisi Admin (Monitoring Tagihan & tab Pembayaran Pemasangan) meskipun sebelum tanggal 5
+        $adminTagihan = $this->actingAs($admin)->get(route('admin.tagihan'));
+        $adminTagihan->assertOk();
+        $adminTagihan->assertSee($installBill->bill_number);
+        $adminTagihan->assertSee('Pembayaran Pemasangan');
+        $adminTagihan->assertSee('Saat Pemasangan');
+
+        $adminPemasanganTab = $this->actingAs($admin)->get(route('admin.tagihan', ['status' => 'pemasangan']));
+        $adminPemasanganTab->assertOk();
+        $adminPemasanganTab->assertSee($installBill->bill_number);
+
+        // Muncul pada sisi Pelanggan (/tagihan & halaman pembayaran) dengan label Pembayaran Pemasangan
+        $custTagihan = $this->actingAs($user)->get(route('tagihan'));
+        $custTagihan->assertOk();
+        $custTagihan->assertSee($installBill->bill_number);
+        $custTagihan->assertSee('Pembayaran Pemasangan Baru');
+        $custTagihan->assertSee('Bukan Tagihan Bulanan');
+        $custTagihan->assertSee('110.000');
+
+        $custPayPage = $this->actingAs($user)->get(route('tagihan.payment', ['invoice' => $installBill->bill_number]));
+        $custPayPage->assertOk();
+        $custPayPage->assertSee('Detail Pembayaran Pemasangan');
+        $custPayPage->assertSee('Pembayaran Pemasangan (Bukan Tagihan Bulanan)');
+    }
+
+    public function test_paying_completed_installation_bill_updates_payment_status_without_double_billing_same_month(): void
+    {
+        $admin = User::factory()->create(['role' => 'admin']);
+        $user = $this->createCustomerUser();
+
+        $this->actingAs($user)->get(route('payment.status', [
+            'name' => 'Budi Santoso',
+            'phone' => '081298765432',
+            'email' => 'budi@example.com',
+            'address' => 'Jl. Merdeka No. 10',
+            'package_name' => 'Paket 30 Mbps',
+            'package_speed' => '30 Mbps',
+            'package_price' => '165.000',
+        ]))->assertStatus(200);
+
+        $order = Order::where('user_id', $user->id)->latest('id')->first();
+        $this->assertNull(Bill::where('order_id', $order->id)->first());
+
+        // Admin menyelesaikan pemasangan -> Pembayaran Pemasangan terbit
+        $this->actingAs($admin)->post(route('admin.pesanan.status', $order->id), [
+            'status' => 'Selesai',
+        ])->assertRedirect();
+
+        $installBill = Bill::where('order_id', $order->id)->firstOrFail();
+        $this->assertEquals('installation', $installBill->bill_type);
+        $this->assertEquals('Belum Bayar', $installBill->status);
+
+        // Pelanggan melunasi pembayaran pemasangan
+        $confirmResp = $this->actingAs($user)->post(route('tagihan.payment.confirm'), [
+            'invoice' => $installBill->bill_number,
+            'payment_method' => 'BRI Virtual Account',
+        ]);
+        $confirmResp->assertRedirect(route('tagihan'));
+
+        $installBill->refresh();
+        $order->refresh();
+        $this->assertEquals('Lunas', $installBill->status);
+        $this->assertEquals('Lunas', $order->payment_status);
+
+        // Sinkronisasi di bulan pemasangan yang sama tidak membuat tagihan ganda
+        BillingService::syncMonthlyBillsFromDataPelanggan(now('Asia/Jakarta'));
+        $this->assertEquals(1, Bill::where('order_id', $order->id)->count());
+
+        // Bulan berikutnya tanggal 5 barulah terbit tagihan bulanan rutin (INV-)
+        $nextMonthDay5 = now('Asia/Jakarta')->copy()->addMonth()->day(5);
+        BillingService::syncMonthlyBillsFromDataPelanggan($nextMonthDay5);
+
+        $bills = Bill::where('order_id', $order->id)->orderBy('id')->get();
+        $this->assertCount(2, $bills);
+        $this->assertEquals('installation', $bills[0]->bill_type);
+        $this->assertEquals('monthly', $bills[1]->bill_type);
+        $this->assertStringStartsWith('INV-', $bills[1]->bill_number);
     }
 }

@@ -81,15 +81,15 @@
         @php
           $custNotifications = [];
           try {
-            $cBills = \App\Models\Bill::where('user_id', auth()->id())->where('status', 'Belum Bayar')->latest()->take(2)->get();
+            $cBills = \App\Models\Bill::activeForMonitoring()->where('user_id', auth()->id())->where('status', 'Belum Bayar')->latest()->take(2)->get();
             foreach ($cBills as $cb) {
               $custNotifications[] = [
-                'title' => 'Tagihan Siap Dibayar',
-                'desc' => $cb->bill_number . ' - Rp ' . number_format($cb->amount ?? 0, 0, ',', '.'),
+                'title' => $cb->isInstallationBill() ? 'Pembayaran Pemasangan Siap Dibayar' : 'Tagihan Siap Dibayar',
+                'desc' => $cb->bill_number . ' - Rp ' . number_format($cb->total ?? $cb->amount ?? 0, 0, ',', '.'),
                 'time' => $cb->created_at ? $cb->created_at->diffForHumans() : 'Baru saja',
-                'url' => route('tagihan.payment', ['id' => $cb->id]),
-                'icon' => 'fa-solid fa-file-invoice-dollar',
-                'icon_bg' => 'bg-amber-100 text-amber-600',
+                'url' => route('tagihan.payment', ['invoice' => $cb->bill_number]),
+                'icon' => $cb->isInstallationBill() ? 'fa-solid fa-screwdriver-wrench' : 'fa-solid fa-file-invoice-dollar',
+                'icon_bg' => $cb->isInstallationBill() ? 'bg-sky-100 text-sky-600' : 'bg-amber-100 text-amber-600',
               ];
             }
 

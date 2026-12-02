@@ -124,18 +124,38 @@
 
         <!-- Rincian Jumlah -->
         <div>
-          <div class="flex items-center gap-2">
-            <p class="text-xs text-gray-700 font-bold uppercase tracking-wider">Total Tagihan Belum Dibayar</p>
-            <span class="bg-red-500 text-white text-[10px] font-bold px-2 py-0.5 rounded-full">
-              Jatuh Tempo {{ $activeBill['due_date'] }}
-            </span>
-          </div>
-          <h3 class="text-2xl sm:text-3xl font-black text-brand tracking-tight my-0.5">Rp{{ $activeBill['total'] }}</h3>
-          <p class="text-xs text-gray-500">
-            <span>1 tagihan belum dibayar</span> &bull; 
-            <span class="font-semibold text-slate-800">{{ $activeBill['package_name'] }}</span> 
-            <span class="font-mono text-[11px] text-gray-400">({{ $activeBill['id'] }})</span>
-          </p>
+          @if(!empty($activeBill['is_installation']))
+            <div class="flex flex-wrap items-center gap-2">
+              <p class="text-xs text-sky-800 font-bold uppercase tracking-wider">Pembayaran Pemasangan Baru</p>
+              <span class="bg-sky-600 text-white text-[10px] font-bold px-2.5 py-0.5 rounded-full">
+                Bukan Tagihan Bulanan
+              </span>
+              @if(!empty($activeBill['order_status']))
+                <span class="bg-amber-100 text-amber-800 border border-amber-200 text-[10px] font-bold px-2 py-0.5 rounded-full">
+                  {{ $activeBill['order_status'] }}
+                </span>
+              @endif
+            </div>
+            <h3 class="text-2xl sm:text-3xl font-black text-brand tracking-tight my-0.5">Rp{{ $activeBill['total'] }}</h3>
+            <p class="text-xs text-gray-500">
+              <span>1 pembayaran pemasangan belum dibayar</span> &bull; 
+              <span class="font-semibold text-slate-800">{{ $activeBill['package_name'] }}</span> 
+              <span class="font-mono text-[11px] text-gray-400">({{ $activeBill['id'] }})</span>
+            </p>
+          @else
+            <div class="flex items-center gap-2">
+              <p class="text-xs text-gray-700 font-bold uppercase tracking-wider">Total Tagihan Belum Dibayar</p>
+              <span class="bg-red-500 text-white text-[10px] font-bold px-2 py-0.5 rounded-full">
+                Jatuh Tempo {{ $activeBill['due_date'] }}
+              </span>
+            </div>
+            <h3 class="text-2xl sm:text-3xl font-black text-brand tracking-tight my-0.5">Rp{{ $activeBill['total'] }}</h3>
+            <p class="text-xs text-gray-500">
+              <span>1 tagihan belum dibayar</span> &bull; 
+              <span class="font-semibold text-slate-800">{{ $activeBill['package_name'] }}</span> 
+              <span class="font-mono text-[11px] text-gray-400">({{ $activeBill['id'] }})</span>
+            </p>
+          @endif
         </div>
       </div>
 
@@ -169,13 +189,22 @@
             {{ $inProgressOrder->package_name }} ({{ $inProgressOrder->speed ?? '20 Mbps' }})
           </h3>
           <p class="text-xs text-slate-600">
-            Pesanan <span class="font-mono font-semibold text-slate-700">{{ $inProgressOrder->order_number }}</span> sedang diproses. Tagihan bulanan pertama akan otomatis muncul setelah status pesanan selesai dipasang.
+            @if(strtolower((string) $inProgressOrder->payment_status) === 'lunas')
+              Pesanan <span class="font-mono font-semibold text-slate-700">{{ $inProgressOrder->order_number }}</span> sedang diproses. Pembayaran pemasangan sudah lunas, tagihan bulanan baru diterbitkan setelah pemasangan selesai.
+            @else
+              Pesanan <span class="font-mono font-semibold text-slate-700">{{ $inProgressOrder->order_number }}</span> sedang diproses. Tagihan pembayaran pemasangan akan otomatis muncul pada halaman ini dan admin setelah status pemasangan selesai.
+            @endif
           </p>
         </div>
       </div>
       <div class="text-xs text-blue-700 font-medium bg-white border border-blue-200 px-3.5 py-2 rounded-xl shrink-0">
-        <i class="fa-solid fa-clock-rotate-left text-blue-600 mr-1"></i>
-        Belum ada tagihan aktif untuk pesanan ini.
+        @if(strtolower((string) $inProgressOrder->payment_status) === 'lunas')
+          <i class="fa-solid fa-circle-check text-emerald-600 mr-1"></i>
+          Pembayaran pemasangan sudah lunas.
+        @else
+          <i class="fa-solid fa-clock-rotate-left text-blue-600 mr-1"></i>
+          Belum ada tagihan aktif sebelum pemasangan selesai.
+        @endif
       </div>
     </div>
   @elseif(auth()->check() && auth()->user()->isAdmin() && empty($isAdminPreview))
@@ -248,6 +277,13 @@
         <span class="text-[10px] px-1.5 py-0.2 rounded-full {{ $statusFilter === 'all' ? 'bg-white/20' : 'bg-slate-200' }}">{{ $counts['all'] ?? 0 }}</span>
       </a>
 
+      <a href="{{ route('tagihan', ['status' => 'installation', 'q' => $search]) }}"
+         class="px-3.5 py-1.5 rounded-xl transition flex items-center gap-1.5 {{ $statusFilter === 'installation' ? 'bg-sky-600 text-white font-bold shadow-xs' : 'bg-sky-50 text-sky-800 border border-sky-200 hover:bg-sky-100' }}">
+        <i class="fa-solid fa-screwdriver-wrench"></i>
+        <span>Pembayaran Pemasangan</span>
+        <span class="text-[10px] px-1.5 py-0.2 rounded-full {{ $statusFilter === 'installation' ? 'bg-white/20' : 'bg-sky-200' }}">{{ $counts['pemasangan'] ?? 0 }}</span>
+      </a>
+
       <a href="{{ route('tagihan', ['status' => 'Menunggu Verifikasi', 'q' => $search]) }}"
          class="px-3.5 py-1.5 rounded-xl transition flex items-center gap-1.5 {{ $statusFilter === 'Menunggu Verifikasi' ? 'bg-amber-500 text-white font-bold shadow-xs' : 'bg-amber-50 text-amber-800 border border-amber-200 hover:bg-amber-100' }}">
         <i class="fa-regular fa-clock"></i>
@@ -318,6 +354,11 @@
               <!-- Invoice & Tanggal -->
               <td class="px-5 py-4 text-center">
                 <p class="font-bold text-slate-900 font-mono leading-tight">{{ $bill['id'] }}</p>
+                @if(!empty($bill['is_installation']))
+                  <span class="inline-block mt-1 text-[9px] font-extrabold uppercase tracking-wider bg-sky-50 text-sky-700 border border-sky-200 px-1.5 py-0.5 rounded">
+                    Pembayaran Pemasangan
+                  </span>
+                @endif
                 <p class="text-[10px] text-slate-400 mt-0.5">{{ $bill['created_at'] }}</p>
               </td>
 
@@ -329,14 +370,24 @@
                 </p>
               </td>
 
-              <!-- Periode Berlangganan -->
+              <!-- Periode Berlangganan / Keterangan Pemasangan -->
               <td class="px-4 py-4 text-slate-600 text-center font-medium">
-                {{ $bill['period'] }}
+                @if(!empty($bill['is_installation']))
+                  <span class="block text-sky-800 font-semibold">{{ $bill['period'] }}</span>
+                  <span class="text-[10px] text-slate-400">Bukan Tagihan Bulanan</span>
+                @else
+                  {{ $bill['period'] }}
+                @endif
               </td>
 
               <!-- Jatuh Tempo -->
               <td class="px-4 py-4 text-slate-700 text-center font-semibold">
-                {{ $bill['due_date'] }}
+                @if(!empty($bill['is_installation']))
+                  <span class="text-sky-700 block">Saat Pemasangan</span>
+                  <span class="text-[10px] text-slate-400 font-normal block">{{ $bill['due_date'] }}</span>
+                @else
+                  {{ $bill['due_date'] }}
+                @endif
               </td>
 
               <!-- Total Tagihan -->
@@ -520,6 +571,10 @@
         
         <!-- Info Layanan -->
         <div class="bg-slate-50 rounded-xl p-4 space-y-2 border border-slate-200/80">
+          <div class="flex justify-between" x-show="selectedBill?.is_installation" style="display: none;">
+            <span class="text-slate-500 font-medium">Jenis Pembayaran:</span>
+            <span class="font-bold text-sky-700">Pembayaran Pemasangan (Bukan Bulanan)</span>
+          </div>
           <div class="flex justify-between">
             <span class="text-slate-500 font-medium">Layanan Internet:</span>
             <span class="font-bold text-slate-900" x-text="selectedBill?.package_name"></span>
@@ -529,11 +584,11 @@
             <span class="font-bold text-brand" x-text="selectedBill?.speed || '20 Mbps'"></span>
           </div>
           <div class="flex justify-between">
-            <span class="text-slate-500 font-medium">Periode Tagihan:</span>
+            <span class="text-slate-500 font-medium" x-text="selectedBill?.is_installation ? 'Keterangan:' : 'Periode Tagihan:'"></span>
             <span class="font-semibold text-slate-800" x-text="selectedBill?.period"></span>
           </div>
           <div class="flex justify-between">
-            <span class="text-slate-500 font-medium">Jatuh Tempo:</span>
+            <span class="text-slate-500 font-medium" x-text="selectedBill?.is_installation ? 'Waktu Bayar:' : 'Jatuh Tempo:'"></span>
             <span class="font-bold text-red-600" x-text="selectedBill?.due_date"></span>
           </div>
           <div class="flex justify-between items-center pt-1 border-t border-slate-200/60">
@@ -631,12 +686,16 @@
       </div>
 
       <div class="py-2 space-y-2 text-xs">
+        <div class="flex justify-between" x-show="selectedReceipt?.is_installation" style="display: none;">
+          <span class="text-slate-500">Jenis Pembayaran:</span>
+          <span class="font-bold text-sky-700">Pembayaran Pemasangan (Bukan Bulanan)</span>
+        </div>
         <div class="flex justify-between">
           <span class="text-slate-500">Layanan Paket:</span>
           <span class="font-bold text-slate-900" x-text="selectedReceipt?.package_name"></span>
         </div>
         <div class="flex justify-between">
-          <span class="text-slate-500">Periode Tagihan:</span>
+          <span class="text-slate-500" x-text="selectedReceipt?.is_installation ? 'Keterangan:' : 'Periode Tagihan:'"></span>
           <span class="font-semibold text-slate-800" x-text="selectedReceipt?.period"></span>
         </div>
         <div class="flex justify-between">

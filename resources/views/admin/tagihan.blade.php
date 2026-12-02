@@ -808,10 +808,18 @@ function tagihanManager() {
   <!-- Status Tabs Bar (Pills Cepat) -->
   <div class="flex items-center gap-2 text-xs font-semibold flex-nowrap overflow-x-auto pb-1">
     <a href="{{ route('admin.tagihan', ['status' => 'all', 'q' => $search, 'wilayah' => $wilayahFilter ?? 'all']) }}"
-       title="Semua Tagihan Aktif Belum Lunas"
+       title="Semua Tagihan Aktif & Pembayaran Pemasangan Belum Lunas"
        class="h-8 px-3 rounded-xl transition flex items-center gap-1.5 whitespace-nowrap shrink-0 {{ $statusFilter === 'all' ? 'bg-brand text-white font-bold shadow-xs' : 'bg-white border border-slate-200 text-slate-600 hover:bg-slate-50' }}">
       <span>Semua Aktif</span>
       <span class="text-[10px] px-1.5 py-0.2 rounded-full {{ $statusFilter === 'all' ? 'bg-white/20' : 'bg-slate-100' }}">{{ $counts['all'] }}</span>
+    </a>
+
+    <a href="{{ route('admin.tagihan', ['status' => 'pemasangan', 'q' => $search, 'wilayah' => $wilayahFilter ?? 'all']) }}"
+       title="Pembayaran Pemasangan Pelanggan Baru (Bukan Tagihan Bulanan)"
+       class="h-8 px-3 rounded-xl transition flex items-center gap-1.5 whitespace-nowrap shrink-0 {{ $statusFilter === 'pemasangan' ? 'bg-sky-600 text-white font-bold shadow-xs' : 'bg-sky-50 text-sky-800 border border-sky-200 hover:bg-sky-100' }}">
+      <i class="fa-solid fa-screwdriver-wrench"></i>
+      <span>Pembayaran Pemasangan</span>
+      <span class="text-[10px] px-1.5 py-0.2 rounded-full {{ $statusFilter === 'pemasangan' ? 'bg-white/20' : 'bg-sky-200' }}">{{ $counts['pemasangan'] ?? 0 }}</span>
     </a>
 
     <a href="{{ route('admin.tagihan', ['status' => 'Menunggu Verifikasi', 'q' => $search, 'wilayah' => $wilayahFilter ?? 'all']) }}"
@@ -1009,9 +1017,14 @@ function tagihanManager() {
 
               <!-- Pelanggan: Nama & No WhatsApp -->
               <td class="px-4 py-4 text-left">
-                <div class="flex items-center gap-2">
+                <div class="flex items-center gap-2 flex-wrap">
                   <p class="font-bold text-slate-900 text-xs leading-tight">{{ $bill['customer_name'] }}</p>
                   <span class="text-[10px] font-mono text-slate-400 font-semibold bg-slate-100 px-1.5 py-0.5 rounded">{{ $bill['id'] }}</span>
+                  @if(!empty($bill['is_installation']))
+                    <span class="text-[9px] font-extrabold uppercase tracking-wider bg-sky-50 text-sky-700 border border-sky-200 px-1.5 py-0.5 rounded" title="Biaya Pemasangan Pelanggan Baru (Bukan Tagihan Bulanan)">
+                      Pembayaran Pemasangan
+                    </span>
+                  @endif
                 </div>
                 <div class="flex items-center gap-1.5 text-xs text-slate-500 mt-1">
                   <i class="fa-brands fa-whatsapp text-emerald-600 text-sm"></i>
@@ -1030,7 +1043,13 @@ function tagihanManager() {
               <!-- Paket & PPPoE -->
               <td class="px-4 py-4 text-left">
                 <p class="font-bold text-slate-900 text-xs">{{ $bill['package_name'] }}</p>
-                <p class="text-[11px] font-mono text-slate-400 mt-0.5">{{ $bill['pppoe'] ?? '-' }}</p>
+                @if(!empty($bill['is_installation']) && empty($bill['order_completed']))
+                  <p class="text-[10px] font-bold text-sky-700 mt-0.5">
+                    <i class="fa-solid fa-screwdriver-wrench text-[9px]"></i> {{ $bill['order_status'] ?? 'Proses Pasang' }} ({{ $bill['order_number'] ?? '-' }})
+                  </p>
+                @else
+                  <p class="text-[11px] font-mono text-slate-400 mt-0.5">{{ $bill['pppoe'] ?? '-' }}</p>
+                @endif
               </td>
 
               @if($statusFilter === 'rekap' || $statusFilter === 'Lunas')
@@ -1056,18 +1075,25 @@ function tagihanManager() {
                 <!-- Tagihan Nett -->
                 <td class="px-4 py-4 text-center">
                   <p class="font-black text-slate-900 text-xs">Rp {{ $bill['total'] }}</p>
-                  <p class="text-[10px] text-slate-400 font-medium mt-0.5">*(Disc/Tax)</p>
+                  <p class="text-[10px] text-slate-400 font-medium mt-0.5">
+                    {{ !empty($bill['is_installation']) ? 'Biaya Pemasangan' : '*(Disc/Tax)' }}
+                  </p>
                 </td>
 
                 <!-- Jatuh Tempo -->
                 <td class="px-4 py-4 text-center">
-                  <span class="font-bold text-slate-700 text-xs">
-                    @if(preg_match('/^\d+/', $bill['due_date'], $m))
-                      Tgl {{ $m[0] }}
-                    @else
-                      {{ $bill['due_date'] }}
-                    @endif
-                  </span>
+                  @if(!empty($bill['is_installation']))
+                    <span class="font-bold text-sky-700 text-xs block">Saat Pemasangan</span>
+                    <span class="text-[10px] text-slate-400 block">{{ $bill['due_date'] }}</span>
+                  @else
+                    <span class="font-bold text-slate-700 text-xs">
+                      @if(preg_match('/^\d+/', $bill['due_date'], $m))
+                        Tgl {{ $m[0] }}
+                      @else
+                        {{ $bill['due_date'] }}
+                      @endif
+                    </span>
+                  @endif
                 </td>
 
                 <!-- Status: Dual Badges (Bayar & Jaringan Aktif/Isolir) -->
@@ -1092,8 +1118,12 @@ function tagihanManager() {
                       </span>
                     @endif
 
-                    <!-- Status Jaringan Pelanggan (Bawah) -->
-                    @if($bill['is_isolir'])
+                    <!-- Status Jaringan Pelanggan / Proses Pemasangan (Bawah) -->
+                    @if(!empty($bill['is_installation']) && empty($bill['order_completed']))
+                      <span class="inline-flex items-center justify-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-extrabold uppercase tracking-wide bg-amber-50 text-amber-800 border border-amber-200 shadow-2xs">
+                        <i class="fa-solid fa-hourglass-half text-[9px]"></i> PASANG BARU
+                      </span>
+                    @elseif($bill['is_isolir'])
                       <span class="inline-flex items-center justify-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-extrabold uppercase tracking-wide bg-amber-50 text-amber-800 border border-amber-300 shadow-2xs">
                         <i class="fa-solid fa-lock text-[9px]"></i> ISOLIR
                       </span>
@@ -1152,25 +1182,27 @@ function tagihanManager() {
                     <i class="fa-solid fa-circle-info text-sm"></i>
                   </button>
 
-                  <!-- 5. Toggle Isolir / Aktif -->
-                  <form action="{{ route('admin.tagihan.toggle-isolir', $bill['id']) }}" method="POST" class="inline">
-                    @csrf
-                    @if($bill['is_isolir'])
-                      <button type="submit"
-                              title="Buka Isolir (Aktifkan Jaringan)"
-                              onclick="return confirm('Aktifkan kembali koneksi internet pelanggan {{ $bill['customer_name'] }}?')"
-                              class="w-8 h-8 rounded-lg bg-emerald-50 text-emerald-600 hover:bg-emerald-600 hover:text-white flex items-center justify-center transition shadow-2xs hover:scale-105">
-                        <i class="fa-solid fa-lock-open text-sm"></i>
-                      </button>
-                    @else
-                      <button type="submit"
-                              title="Isolir Jaringan Pelanggan"
-                              onclick="return confirm('Apakah Anda yakin ingin MENGISOLIR koneksi internet pelanggan {{ $bill['customer_name'] }}?')"
-                              class="w-8 h-8 rounded-lg bg-red-50 text-brand hover:bg-brand hover:text-white flex items-center justify-center transition shadow-2xs hover:scale-105">
-                        <i class="fa-solid fa-lock text-sm"></i>
-                      </button>
-                    @endif
-                  </form>
+                  <!-- 5. Toggle Isolir / Aktif (khusus pelanggan yang sudah selesai pemasangan) -->
+                  @if(empty($bill['is_installation']) || !empty($bill['order_completed']))
+                    <form action="{{ route('admin.tagihan.toggle-isolir', $bill['id']) }}" method="POST" class="inline">
+                      @csrf
+                      @if($bill['is_isolir'])
+                        <button type="submit"
+                                title="Buka Isolir (Aktifkan Jaringan)"
+                                onclick="return confirm('Aktifkan kembali koneksi internet pelanggan {{ $bill['customer_name'] }}?')"
+                                class="w-8 h-8 rounded-lg bg-emerald-50 text-emerald-600 hover:bg-emerald-600 hover:text-white flex items-center justify-center transition shadow-2xs hover:scale-105">
+                          <i class="fa-solid fa-lock-open text-sm"></i>
+                        </button>
+                      @else
+                        <button type="submit"
+                                title="Isolir Jaringan Pelanggan"
+                                onclick="return confirm('Apakah Anda yakin ingin MENGISOLIR koneksi internet pelanggan {{ $bill['customer_name'] }}?')"
+                                class="w-8 h-8 rounded-lg bg-red-50 text-brand hover:bg-brand hover:text-white flex items-center justify-center transition shadow-2xs hover:scale-105">
+                          <i class="fa-solid fa-lock text-sm"></i>
+                        </button>
+                      @endif
+                    </form>
+                  @endif
                 </div>
               </td>
             </tr>
@@ -1645,12 +1677,16 @@ Admin BANTERPOOL
 
         <!-- Rincian Biaya -->
         <div class="space-y-2 border border-slate-200/80 rounded-xl p-4">
+          <div class="flex justify-between text-slate-600" x-show="selectedBill?.is_installation" style="display: none;">
+            <span>Jenis Pembayaran</span>
+            <span class="font-bold text-sky-700">Pembayaran Pemasangan (Bukan Tagihan Bulanan)</span>
+          </div>
           <div class="flex justify-between text-slate-600">
             <span>Paket Layanan</span>
             <span class="font-bold text-slate-900" x-text="selectedBill?.package_name"></span>
           </div>
           <div class="flex justify-between text-slate-600">
-            <span>Periode Berlangganan</span>
+            <span x-text="selectedBill?.is_installation ? 'Keterangan Pemasangan' : 'Periode Berlangganan'"></span>
             <span class="text-slate-800 font-medium" x-text="selectedBill?.period"></span>
           </div>
           <div class="flex justify-between text-slate-600">

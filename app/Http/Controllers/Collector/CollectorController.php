@@ -147,7 +147,12 @@ class CollectorController extends Controller
 
         $bill->save();
 
-        // Otomatis terbitkan tagihan untuk bulan selanjutnya dengan jatuh tempo tanggal 5
+        if ($bill->order) {
+            $bill->order->payment_status = 'Lunas';
+            $bill->order->save();
+        }
+
+        // Otomatis terbitkan tagihan untuk bulan selanjutnya jika sudah memasuki jadwal tgl 5
         BillingService::generateNextBillForPaidBill($bill);
 
         return redirect()->route('kolektor.tagihan.kuitansi', $bill->id)

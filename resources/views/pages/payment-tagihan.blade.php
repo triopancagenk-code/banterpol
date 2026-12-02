@@ -188,7 +188,16 @@
 
           <!-- BOX DETAIL TAGIHAN -->
           <div>
-            <h2 class="text-sm font-bold text-black mb-3">Detail Tagihan</h2>
+            <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+              <h2 class="text-sm font-bold text-black">
+                {{ !empty($billData['is_installation']) ? 'Detail Pembayaran Pemasangan' : 'Detail Tagihan' }}
+              </h2>
+              @if(!empty($billData['is_installation']))
+                <span class="inline-flex items-center gap-1 text-[10px] font-extrabold uppercase tracking-wider bg-sky-50 text-sky-700 border border-sky-200 px-2.5 py-0.5 rounded-full">
+                  Pembayaran Pemasangan (Bukan Tagihan Bulanan)
+                </span>
+              @endif
+            </div>
             
             <div class="border border-gray-200 rounded-2xl p-5 bg-white">
               <!-- Top Row: Wifi Icon + Paket Info + Total Tagihan -->
@@ -204,7 +213,9 @@
                 </div>
 
                 <div class="text-right">
-                  <p class="text-[11px] text-gray-400 font-medium">Total Tagihan:</p>
+                  <p class="text-[11px] text-gray-400 font-medium">
+                    {{ !empty($billData['is_installation']) ? 'Total Pembayaran:' : 'Total Tagihan:' }}
+                  </p>
                   <p class="text-lg sm:text-xl font-black text-black">Rp{{ $billData['total'] }}</p>
                 </div>
               </div>
@@ -215,7 +226,7 @@
               <!-- Breakdown Rows -->
               <div class="space-y-2 text-xs">
                 <div class="flex items-center justify-between text-gray-600">
-                  <span>Biaya Paket ({{ $billData['package_name'] }})</span>
+                  <span>{{ !empty($billData['is_installation']) ? 'Biaya Pemasangan Baru (' . $billData['package_name'] . ')' : 'Biaya Paket (' . $billData['package_name'] . ')' }}</span>
                   <span class="font-semibold text-gray-900">Rp{{ $billData['price'] }}</span>
                 </div>
                 <div class="border-t border-gray-100 pt-2 flex items-center justify-between font-bold text-black">

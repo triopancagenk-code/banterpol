@@ -134,13 +134,22 @@ class User extends Authenticatable
             return true;
         }
 
-        // 2. Cek apakah pengguna memiliki catatan tagihan layanan
+        $hasBillType = \App\Services\BillingService::hasBillTypeColumn();
+
+        // 2. Cek apakah pengguna memiliki catatan tagihan layanan bulanan (bukan sekadar pembayaran pemasangan baru)
         return Bill::where(function ($q) {
             $q->where('user_id', $this->id)
               ->orWhere('customer_email', $this->email);
             if (!empty($this->phone)) {
                 $q->orWhere('customer_phone', $this->phone);
             }
-        })->exists();
+        })
+        ->where('bill_number', 'not like', 'PSG-%')
+        ->when($hasBillType, function ($q) {
+            $q->where(function ($t) {
+                $t->whereNull('bill_type')->orWhere('bill_type', '!=', 'installation');
+            });
+        })
+        ->exists();
     }
 }

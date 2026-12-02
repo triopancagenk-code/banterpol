@@ -24,14 +24,14 @@
     <p class="text-xs sm:text-sm text-gray-500 mt-1">Pengajuan Anda telah berhasil dikirim dan sedang dalam proses verifikasi oleh tim Admin Banterpool.</p>
   </div>
 
-  <!-- Stepper Indicator Responsive -->
-  <div class="w-full mb-8 sm:mb-10 text-xs">
+  <!-- Stepper Indicator Responsive (sejajar lebar container Status Pengajuan Pemesanan) -->
+  <div class="w-full grid grid-cols-1 lg:grid-cols-12 gap-6 sm:gap-8 mb-8 sm:mb-10 text-xs">
     @include('pages.partials.order-stepper', [
       'currentStep' => 4,
       'packageName' => $customerData['package_name'] ?? 'Paket WiFi',
-      'containerClass' => '',
+      'containerClass' => 'lg:col-span-8',
       'step4Subtitle' => 'Menunggu',
-      'spaciousConnectors' => true,
+      'spaciousConnectors' => false,
     ])
   </div>
 
@@ -44,7 +44,7 @@
       <div class="text-xs space-y-1">
         <h3 class="font-black text-slate-900 text-sm">Tidak Dikenakan Biaya Saat Ini (Tanpa Bayar di Awal)</h3>
         <p class="text-slate-600 leading-relaxed text-xs">
-          Anda hanya mengajukan pesanan layanan internet. Pelanggan baru <strong class="text-slate-900">tidak langsung membayar biaya pemasangan</strong> sekarang. Pembayaran tagihan baru dilakukan setelah teknisi menyelesaikan pemasangan perangkat di rumah Anda dan koneksi internet sudah aktif.
+          Anda hanya mengajukan pesanan layanan internet. Pelanggan baru <strong class="text-slate-900">tidak langsung membayar biaya pemasangan</strong> sekarang. Catatan <strong class="text-slate-900">Pembayaran Pemasangan</strong> (bukan tagihan bulanan rutin) akan muncul di menu Tagihan Anda dan admin setelah pemasangan selesai.
         </p>
       </div>
     </div>

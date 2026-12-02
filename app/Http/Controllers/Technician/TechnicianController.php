@@ -233,9 +233,9 @@ class TechnicianController extends Controller
             );
         }
 
-        // Pada monitoring tagihan, tetap munculkan tagihan untuk bulan ini
+        // Pada monitoring tagihan & tagihan pelanggan, munculkan Pembayaran Pemasangan ketika pemasangan selesai
         if ($status === 'Selesai' || in_array(strtolower($status), ['selesai', 'aktif', 'selesai / aktif'])) {
-            BillingService::generateBillForOrder($order);
+            BillingService::generateInstallationBillForOrder($order, false);
         }
 
         $msg = ($status === 'Selesai')

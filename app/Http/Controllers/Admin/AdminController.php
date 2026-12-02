@@ -43,12 +43,14 @@ class AdminController extends Controller
                         return false;
                     }
 
+                    $isInstallation = $b->isInstallationBill();
+
                     if ($b->status !== 'Lunas' && !$order->isCompletedCustomer()) {
                         return false;
                     }
 
-                    // Monitoring tagihan: Tagihan belum lunas untuk bulan mendatang hanya boleh muncul pada tanggal 5 bulan tersebut
-                    if ($b->status !== 'Lunas') {
+                    // Monitoring tagihan: Tagihan bulanan belum lunas untuk bulan mendatang hanya boleh muncul pada tanggal 5 bulan tersebut
+                    if ($b->status !== 'Lunas' && !$isInstallation) {
                         $now = now('Asia/Jakarta');
                         if (preg_match('/INV-(\d{4})(\d{2})-/i', (string)$b->bill_number, $m)) {
                             $billMonthKey = $m[1] . '-' . $m[2];
@@ -64,6 +66,8 @@ class AdminController extends Controller
 
                 return $filteredBills->map(function ($b) {
                     $order = $b->order;
+                    $isInstallation = $b->isInstallationBill();
+                    $orderCompleted = $order ? $order->isCompletedCustomer() : true;
                     $paidAt = $b->paid_at;
                     $paidAtFormatted = $paidAt ? \Carbon\Carbon::parse($paidAt)->translatedFormat('d M Y, H:i') . ' WIB' : ($b->status === 'Lunas' ? ($b->updated_at ? $b->updated_at->translatedFormat('d M Y, H:i') . ' WIB' : 'Terverifikasi') : '-');
                     $paidDateOnly = $paidAt ? \Carbon\Carbon::parse($paidAt)->translatedFormat('d M Y') : ($b->status === 'Lunas' ? ($b->updated_at ? $b->updated_at->translatedFormat('d M Y') : '-') : '-');
@@ -82,6 +86,8 @@ class AdminController extends Controller
                     $pppoe = '-';
                     if ($order && !empty($order->pppoe)) {
                         $pppoe = $order->pppoe;
+                    } elseif ($isInstallation && $order && !$orderCompleted) {
+                        $pppoe = $order->order_number ?: 'Proses Pemasangan';
                     } elseif (!empty($b->customer_name)) {
                         $pppoe = strtolower(preg_replace('/[^a-zA-Z0-9]/', '', $b->customer_name)) . '_home';
                     }
@@ -98,7 +104,12 @@ class AdminController extends Controller
                     return [
                         'id' => $b->bill_number,
                         'bill_id' => $b->id,
+                        'bill_type' => $isInstallation ? 'installation' : 'monthly',
+                        'is_installation' => $isInstallation,
                         'order_id' => $b->order_id,
+                        'order_number' => $order->order_number ?? null,
+                        'order_status' => $order->status ?? null,
+                        'order_completed' => $orderCompleted,
                         'customer_name' => $b->customer_name,
                         'customer_phone' => $b->customer_phone,
                         'customer_email' => $b->customer_email ?? '-',
@@ -1424,9 +1435,9 @@ class AdminController extends Controller
             'installed_at' => ($status === 'Selesai') ? now() : null,
         ]);
 
-        // Pada monitoring tagihan, tetap munculkan tagihan untuk bulan ini
-        if ($order->status === 'Selesai' || in_array(strtolower($order->status), ['selesai', 'aktif', 'selesai / aktif'])) {
-            BillingService::generateBillForOrder($order);
+        // Terbitkan Pembayaran Pemasangan pada Monitoring Tagihan & Pelanggan HANYA ketika status pesanan sudah Selesai
+        if ($order->isCompletedCustomer()) {
+            BillingService::generateInstallationBillForOrder($order, true);
         }
 
         return redirect()->route('admin.pesanan')
@@ -1520,18 +1531,36 @@ class AdminController extends Controller
 
         $order->save();
 
-        // Pada monitoring tagihan, tetap munculkan tagihan untuk bulan ini
-        if ($order->status === 'Selesai' || in_array(strtolower($order->status), ['selesai', 'aktif', 'selesai / aktif'])) {
-            BillingService::generateBillForOrder($order);
+        // Terbitkan Pembayaran Pemasangan pada Monitoring Tagihan & Tagihan Pelanggan hanya ketika status pemasangan baru selesai
+        if ($order->isCompletedCustomer()) {
+            BillingService::generateInstallationBillForOrder($order, false);
         }
 
-        // Sinkronkan juga data tagihan jika sudah pernah terbit sebelumnya
+        // Sinkronkan juga data tagihan / pembayaran pemasangan jika sudah pernah terbit sebelumnya
         $linkedBill = Bill::where('order_id', $order->id)->first();
         if ($linkedBill) {
             $linkedBill->package_name = $order->package_name;
             $linkedBill->speed = $order->speed;
-            $linkedBill->amount = $order->price;
-            $linkedBill->total = $order->total;
+            $linkedBill->amount = $linkedBill->isInstallationBill()
+                ? ((float) $order->price + (float) ($order->installation_fee ?? 0))
+                : $order->price;
+            $linkedBill->total = ((float) $order->total > 0) ? $order->total : $linkedBill->amount;
+
+            if ($request->filled('payment_status')) {
+                if (strtolower(trim((string) $order->payment_status)) === 'lunas' && $linkedBill->status !== 'Lunas') {
+                    $linkedBill->status = 'Lunas';
+                    $linkedBill->paid_at = now();
+                    $linkedBill->collected_by = auth()->user()->name ?? 'Administrator';
+                    if (empty($linkedBill->receipt_number)) {
+                        $linkedBill->receipt_number = 'KWT-' . date('Ym') . '-' . rand(100, 999);
+                    }
+                } elseif (strtolower(trim((string) $order->payment_status)) !== 'lunas' && $linkedBill->status === 'Lunas') {
+                    $linkedBill->status = 'Belum Bayar';
+                    $linkedBill->paid_at = null;
+                    $linkedBill->receipt_number = null;
+                }
+            }
+
             $linkedBill->save();
         }
 
@@ -2260,6 +2289,8 @@ class AdminController extends Controller
                 $matchStatus = false;
                 if ($statusFilter === 'all') {
                     $matchStatus = ($item['status'] !== 'Lunas');
+                } elseif ($statusFilter === 'pemasangan') {
+                    $matchStatus = !empty($item['is_installation']) && ($item['status'] !== 'Lunas');
                 } elseif ($statusFilter === 'semua_termasuk_lunas' || $statusFilter === 'Semua') {
                     $matchStatus = true;
                 } elseif ($statusFilter === 'rekap' || $statusFilter === 'Lunas') {
@@ -2354,6 +2385,8 @@ class AdminController extends Controller
             $matchStatus = false;
             if ($statusFilter === 'all') {
                 $matchStatus = ($item['status'] !== 'Lunas');
+            } elseif ($statusFilter === 'pemasangan') {
+                $matchStatus = !empty($item['is_installation']) && ($item['status'] !== 'Lunas');
             } elseif ($statusFilter === 'semua_termasuk_lunas' || $statusFilter === 'Semua') {
                 $matchStatus = true;
             } elseif ($statusFilter === 'rekap' || $statusFilter === 'Lunas') {
@@ -2388,7 +2421,8 @@ class AdminController extends Controller
         })->values();
 
         $counts = [
-            'all' => $activeBills->count(), // Total tagihan aktif Data Pelanggan yang perlu dimonitor (tanpa yang sudah lunas)
+            'all' => $activeBills->count(), // Total tagihan & pembayaran pemasangan aktif yang perlu dimonitor
+            'pemasangan' => $activeBills->where('is_installation', true)->count(),
             'menunggu' => $activeBills->where('status', 'Menunggu Verifikasi')->count(),
             'belum_bayar' => $activeBills->where('status', 'Belum Bayar')->count(),
             'jatuh_tempo' => $activeBills->where('status', 'Jatuh Tempo')->count(),
@@ -2552,6 +2586,8 @@ class AdminController extends Controller
             $matchStatus = false;
             if ($statusFilter === 'all') {
                 $matchStatus = ($item['status'] !== 'Lunas');
+            } elseif ($statusFilter === 'pemasangan') {
+                $matchStatus = !empty($item['is_installation']) && ($item['status'] !== 'Lunas');
             } elseif ($statusFilter === 'rekap' || $statusFilter === 'Lunas') {
                 $matchStatus = ($item['status'] === 'Lunas');
             } else {
@@ -2715,14 +2751,18 @@ class AdminController extends Controller
             ? \Carbon\Carbon::parse($bill->paid_at)->format('H:i') . ' WIB'
             : ($bill->updated_at ? $bill->updated_at->format('H:i') . ' WIB' : date('H:i') . ' WIB');
 
-        // Bulan periode tagihan: misal "Nov 2026"
-        $monthLabel = 'Nov 2026';
-        if ($bill->paid_at) {
-            $monthLabel = \Carbon\Carbon::parse($bill->paid_at)->translatedFormat('M Y');
-        } elseif ($bill->period) {
-            $monthLabel = $bill->period;
+        // Bulan periode tagihan atau Pembayaran Pemasangan Baru
+        if ($bill->isInstallationBill()) {
+            $monthLabel = 'Pembayaran Pemasangan';
         } else {
-            $monthLabel = date('M Y');
+            $monthLabel = 'Nov 2026';
+            if ($bill->paid_at) {
+                $monthLabel = \Carbon\Carbon::parse($bill->paid_at)->translatedFormat('M Y');
+            } elseif ($bill->period) {
+                $monthLabel = $bill->period;
+            } else {
+                $monthLabel = date('M Y');
+            }
         }
 
         $adminBy = $bill->collected_by ?: 'Atun';
@@ -2766,6 +2806,10 @@ class AdminController extends Controller
         $totalFormatted = 'Rp. ' . number_format((float)$bill->total, 0, ',', '.');
         $adminBy = $adminName ?: ($bill->collected_by ?: 'Atun');
 
+        $periodLine = $bill->isInstallationBill()
+            ? "Jenis Pembayaran : \n- Pembayaran Pemasangan Baru (Bukan Tagihan Bulanan)\n"
+            : "Tagihan Bulan : \n- {$monthTagihan}\n";
+
         return "*BANTERPOOL* \n\n" .
             "NOTA ELEKTRONIK\n" .
             "{$strukLink}\n\n" .
@@ -2776,8 +2820,7 @@ class AdminController extends Controller
             "Area : {$area}\n\n" .
             "*PEMBAYARAN*\n" .
             "Tanggal Bayar :{$dateStr} | {$timeStr}\n\n" .
-            "Tagihan Bulan : \n" .
-            "- {$monthTagihan}\n" .
+            $periodLine .
             "Jenis Paket : {$packageName}\n" .
             "Harga Paket : {$totalFormatted}\n" .
             "*Sudah Termasuk Pajak\n" .
@@ -2852,10 +2895,13 @@ class AdminController extends Controller
             })->first();
         }
 
-        // 3. Jika Order sudah ada di database, update statusnya menjadi Selesai & Lunas agar masuk Data Pelanggan
+        // 3. Jika Order sudah ada di database, perbarui status pembayaran;
+        //    Untuk pembayaran pemasangan baru yang masih dalam antrean pemasangan, jangan paksa status order menjadi Selesai sebelum teknisi/admin menyelesaikannya.
         if ($order) {
-            $order->status = 'Selesai';
             $order->payment_status = 'Lunas';
+            if (!$bill->isInstallationBill()) {
+                $order->status = 'Selesai';
+            }
             if (empty($order->package_name) && !empty($bill->package_name)) {
                 $order->package_name = $bill->package_name;
             }

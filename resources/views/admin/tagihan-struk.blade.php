@@ -136,10 +136,10 @@
         <span class="font-bold text-slate-900">Rp. 0</span>
       </div>
 
-      <!-- Bulan -->
+      <!-- Bulan / Jenis Pembayaran -->
       <div class="py-2.5 flex items-center justify-between gap-3">
-        <span class="text-slate-500">Bulan</span>
-        <span class="font-bold text-slate-900">{{ $monthLabel }}</span>
+        <span class="text-slate-500">{{ $bill->isInstallationBill() ? 'Jenis Pembayaran' : 'Bulan' }}</span>
+        <span class="font-bold text-slate-900">{{ $bill->isInstallationBill() ? 'Pembayaran Pemasangan Baru' : $monthLabel }}</span>
       </div>
 
       <!-- Tanggal -->
