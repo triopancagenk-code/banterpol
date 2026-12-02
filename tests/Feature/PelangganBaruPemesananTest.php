@@ -40,6 +40,8 @@ class PelangganBaruPemesananTest extends TestCase
         $response->assertSee('Pesanan');
         $response->assertSee('Status');
         $response->assertSee('Pengajuan');
+        $response->assertSee('order-stepper', false);
+        $response->assertSee('grid-template-columns: repeat(4, minmax(0, 1fr))', false);
     }
 
     public function test_proceed_to_payment_status_creates_order_with_menunggu_konfirmasi_and_menunggu_pembayaran(): void
@@ -73,6 +75,8 @@ class PelangganBaruPemesananTest extends TestCase
         $response->assertSee('Menunggu Konfirmasi Admin');
         $response->assertSee('Tidak Dikenakan Biaya Saat Ini');
         $response->assertSee($order->order_number);
+        $response->assertSee('order-stepper--spacious', false);
+        $response->assertSee('grid-template-columns: repeat(4, minmax(0, 1fr))', false);
     }
 
     public function test_direct_access_to_payment_redirects_to_confirmation(): void

@@ -26,57 +26,13 @@
 
   <!-- Stepper Indicator Responsive -->
   <div class="w-full mb-8 sm:mb-10 text-xs">
-    <div class="w-full grid grid-cols-4 items-start sm:flex sm:items-center sm:justify-between">
-      <!-- Step 1: Pilih Paket -->
-      <div class="relative flex flex-col sm:flex-row items-center gap-1 sm:gap-2 text-center sm:text-left min-w-0 px-0.5 sm:px-0 sm:shrink-0">
-        <div class="sm:hidden absolute top-[9px] left-1/2 w-full h-[2px] bg-brand z-0"></div>
-        <div class="relative z-10 w-5 h-5 sm:w-7 sm:h-7 rounded-full bg-brand text-white flex items-center justify-center font-bold text-[9px] sm:text-xs shrink-0">
-          <i class="fa-solid fa-check text-[9px] sm:text-xs"></i>
-        </div>
-        <div class="leading-tight w-full sm:w-auto min-w-0">
-          <p class="font-bold text-black text-[9px] sm:text-xs leading-tight sm:whitespace-nowrap">Pilih Paket</p>
-          <p class="text-[8px] sm:text-[10px] text-gray-400 leading-tight truncate sm:max-w-none">{{ $customerData['package_name'] ?? 'Paket WiFi' }}</p>
-        </div>
-      </div>
-      <div class="hidden sm:block flex-1 h-[2px] bg-brand mx-3 min-w-[6px]"></div>
-
-      <!-- Step 2: Data Pelanggan -->
-      <div class="relative flex flex-col sm:flex-row items-center gap-1 sm:gap-2 text-center sm:text-left min-w-0 px-0.5 sm:px-0 sm:shrink-0">
-        <div class="sm:hidden absolute top-[9px] left-1/2 w-full h-[2px] bg-brand z-0"></div>
-        <div class="relative z-10 w-5 h-5 sm:w-7 sm:h-7 rounded-full bg-brand text-white flex items-center justify-center font-bold text-[9px] sm:text-xs shrink-0">
-          <i class="fa-solid fa-check text-[9px] sm:text-xs"></i>
-        </div>
-        <div class="leading-tight w-full sm:w-auto min-w-0">
-          <p class="font-bold text-black text-[9px] sm:text-xs leading-tight sm:whitespace-nowrap">Data Pelanggan</p>
-          <p class="text-[8px] sm:text-[10px] text-gray-400 leading-tight">Lengkap</p>
-        </div>
-      </div>
-      <div class="hidden sm:block flex-1 h-[2px] bg-brand mx-3 min-w-[6px]"></div>
-
-      <!-- Step 3: Konfirmasi Pesanan -->
-      <div class="relative flex flex-col sm:flex-row items-center gap-1 sm:gap-2 text-center sm:text-left min-w-0 px-0.5 sm:px-0 sm:shrink-0">
-        <div class="sm:hidden absolute top-[9px] left-1/2 w-full h-[2px] bg-brand z-0"></div>
-        <div class="relative z-10 w-5 h-5 sm:w-7 sm:h-7 rounded-full bg-brand text-white flex items-center justify-center font-bold text-[9px] sm:text-xs shrink-0">
-          <i class="fa-solid fa-check text-[9px] sm:text-xs"></i>
-        </div>
-        <div class="leading-tight w-full sm:w-auto min-w-0">
-          <p class="font-bold text-black text-[9px] sm:text-xs leading-tight sm:whitespace-nowrap">Konfirmasi</p>
-          <p class="text-[8px] sm:text-[10px] text-gray-400 leading-tight">Pesanan</p>
-        </div>
-      </div>
-      <div class="hidden sm:block flex-1 h-[2px] bg-brand mx-3 min-w-[6px]"></div>
-
-      <!-- Step 4: Status Pengajuan (Aktif) -->
-      <div class="relative flex flex-col sm:flex-row items-center gap-1 sm:gap-2 text-center sm:text-left min-w-0 px-0.5 sm:px-0 sm:shrink-0">
-        <div class="relative z-10 w-5 h-5 sm:w-7 sm:h-7 rounded-full bg-amber-500 text-white flex items-center justify-center font-bold text-[9px] sm:text-xs shrink-0 shadow-sm animate-pulse">
-          <i class="fa-solid fa-clock text-[9px] sm:text-[10px]"></i>
-        </div>
-        <div class="leading-tight w-full sm:w-auto min-w-0">
-          <p class="font-bold text-amber-600 text-[9px] sm:text-xs leading-tight sm:whitespace-nowrap">Status</p>
-          <p class="text-[8px] sm:text-[10px] text-amber-500 font-semibold leading-tight">Menunggu</p>
-        </div>
-      </div>
-    </div>
+    @include('pages.partials.order-stepper', [
+      'currentStep' => 4,
+      'packageName' => $customerData['package_name'] ?? 'Paket WiFi',
+      'containerClass' => '',
+      'step4Subtitle' => 'Menunggu',
+      'spaciousConnectors' => true,
+    ])
   </div>
 
   <!-- Banner Pemberitahuan Bebas Biaya di Awal -->
