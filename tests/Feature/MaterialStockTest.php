@@ -809,6 +809,72 @@ class MaterialStockTest extends TestCase
         $this->assertStringContainsString('Barang Keluar', $resExport->streamedContent());
         $this->assertStringContainsString('#D0CECE', $resExport->streamedContent());
     }
+
+    public function test_laporan_stok_displays_delete_action_beside_edit_and_can_delete_material(): void
+    {
+        $admin = User::factory()->create([
+            'email' => 'admin_001',
+            'role' => 'admin',
+        ]);
+
+        $material = Material::create([
+            'code' => 'DEL-001',
+            'name' => 'Tiang Besi 7M Uji Hapus',
+            'category' => 'Tiang & Bracket',
+            'unit' => 'Batang',
+            'month' => 'Januari',
+            'year' => 2026,
+            'initial_stock' => 5,
+            'total_in' => 2,
+            'total_out' => 1,
+            'stock' => 6,
+            'min_stock' => 2,
+        ]);
+
+        $monthly = \App\Models\MaterialMonthlyStock::create([
+            'material_id' => $material->id,
+            'month' => 1,
+            'month_name' => 'Januari',
+            'year' => 2026,
+            'initial_stock' => 5,
+            'total_in' => 2,
+            'total_out' => 1,
+            'final_stock' => 6,
+        ]);
+
+        $mutation = \App\Models\MaterialMutation::create([
+            'material_id' => $material->id,
+            'user_id' => $admin->id,
+            'type' => 'in',
+            'transaction_date' => '2026-01-10',
+            'amount' => 2,
+            'stock_before' => 5,
+            'stock_after' => 7,
+            'notes' => 'Stok awal uji hapus',
+        ]);
+
+        // 1. Pastikan tombol Edit dan Hapus tampil di tab Laporan Stok Barang
+        $page = $this->actingAs($admin)->get(route('admin.material.index', [
+            'tab' => 'laporan',
+            'month' => 'all',
+            'year' => 2026,
+        ]));
+        $page->assertStatus(200);
+        $page->assertSee('DEL-001');
+        $page->assertSee('Tiang Besi 7M Uji Hapus');
+        $page->assertSee('title="Edit Barang"', false);
+        $page->assertSee('title="Hapus Barang"', false);
+        $page->assertSee('@click="openDelete(', false);
+
+        // 2. Pastikan aksi hapus menghapus barang beserta mutasi & stok bulanan terkait
+        $deleteRes = $this->actingAs($admin)->delete(route('admin.material.destroy', $material->id));
+        $deleteRes->assertRedirect();
+        $deleteRes->assertSessionHas('success');
+
+        $this->assertDatabaseMissing('materials', ['id' => $material->id]);
+        $this->assertDatabaseMissing('material_mutations', ['id' => $mutation->id]);
+        $this->assertDatabaseMissing('material_monthly_stocks', ['id' => $monthly->id]);
+    }
 }
 
 

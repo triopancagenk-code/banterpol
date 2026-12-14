@@ -77,4 +77,60 @@ class AuthenticationTest extends TestCase
         $adminResponse = $this->actingAs($direktur)->get(route('admin.dashboard'));
         $adminResponse->assertStatus(200);
     }
+
+    public function test_admin_001_can_authenticate_with_new_credentials_and_legacy_admin_cannot(): void
+    {
+        $legacyAdmin = User::create([
+            'email' => 'admin@banterpool.net',
+            'name' => 'Administrator Banterpool',
+            'role' => 'admin',
+            'is_active' => true,
+            'password' => \Illuminate\Support\Facades\Hash::make('admin'),
+        ]);
+
+        // Jalankan logika migrasi pembaruan akun admin
+        $migration = require base_path('database/migrations/2026_12_14_100000_update_admin_credentials_to_admin_001.php');
+        $migration->up();
+
+        $legacyAdmin->refresh();
+        $this->assertEquals('admin_001', $legacyAdmin->email);
+        $this->assertTrue(\Illuminate\Support\Facades\Hash::check('banterpol', $legacyAdmin->password));
+        $this->assertTrue($legacyAdmin->isAdmin());
+        $this->assertTrue($legacyAdmin->isThreeFive());
+        $this->assertFalse($legacyAdmin->isBanterpoolAdmin());
+
+        // Kredensial admin lama harus ditolak
+        $oldUserLogin = $this->post('/login', [
+            'email' => 'admin',
+            'password' => 'admin',
+        ]);
+        $this->assertGuest();
+        $oldUserLogin->assertSessionHasErrors('email');
+
+        $oldEmailWithNewPass = $this->post('/login', [
+            'email' => 'admin@banterpool.net',
+            'password' => 'banterpol',
+        ]);
+        $this->assertGuest();
+        $oldEmailWithNewPass->assertSessionHasErrors('email');
+
+        // Login menggunakan admin_001 & banterpol berhasil
+        $newLogin = $this->post('/login', [
+            'email' => 'admin_001',
+            'password' => 'banterpol',
+        ]);
+        $this->assertAuthenticatedAs($legacyAdmin);
+        $newLogin->assertRedirect(route('admin.dashboard', absolute: false));
+
+        $this->actingAs($legacyAdmin)->get(route('admin.material.index'))->assertOk();
+        auth()->logout();
+
+        // Login case-insensitive untuk admin_001 tetap berfungsi
+        $upperLogin = $this->post('/login', [
+            'email' => 'ADMIN_001',
+            'password' => 'banterpol',
+        ]);
+        $this->assertAuthenticatedAs($legacyAdmin);
+        $upperLogin->assertRedirect(route('admin.dashboard', absolute: false));
+    }
 }

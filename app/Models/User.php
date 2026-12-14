@@ -70,14 +70,14 @@ class User extends Authenticatable
 
     public function isAdmin(): bool
     {
-        return $this->role === 'admin' || $this->role === 'direktur' || $this->email === 'admin' || $this->email === 'direktur' || $this->email === 'direktur@banterpool.net' || $this->isThreeFive() || $this->isBanterpoolAdmin();
+        return $this->role === 'admin' || $this->role === 'direktur' || $this->email === 'admin' || $this->email === 'admin_001' || $this->email === 'direktur' || $this->email === 'direktur@banterpool.net' || $this->isThreeFive() || $this->isBanterpoolAdmin();
     }
 
     public function isThreeFive(): bool
     {
         $email = strtolower($this->email ?? '');
         $username = strtolower(explode('@', $email)[0]);
-        return str_contains($username, 'threefive') || $username === 'admin' || $email === 'threefive@banterpool.net' || $email === 'threefive@35.net';
+        return str_contains($username, 'threefive') || $username === 'admin' || $username === 'admin_001' || $email === 'threefive@banterpool.net' || $email === 'threefive@35.net';
     }
 
     public function isBanterpoolAdmin(): bool

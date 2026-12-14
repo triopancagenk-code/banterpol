@@ -101,7 +101,7 @@
         },
 
         openDelete(m) {
-            this.selectedMaterial = m;
+            this.selectedMaterial = Object.assign({}, m);
             this.openDeleteModal = true;
         },
 
@@ -845,8 +845,8 @@
                   </a>
                 </th>
 
-                <!-- 8. Aksi (Edit) -->
-                <th class="py-3.5 px-3 text-center w-24">Aksi</th>
+                <!-- 8. Aksi (Edit & Hapus) -->
+                <th class="py-3.5 px-3 text-center w-36 whitespace-nowrap">Aksi</th>
               </tr>
             </thead>
             <tbody class="divide-y divide-slate-100 font-medium text-slate-700">
@@ -922,14 +922,21 @@
                     </div>
                   </td>
 
-                  <!-- 8. Aksi (Edit) -->
-                  <td class="py-3 px-3 text-center">
-                    <div class="flex items-center justify-center">
+                  <!-- 8. Aksi (Edit & Hapus) -->
+                  <td class="py-3 px-3 text-center whitespace-nowrap">
+                    <div class="flex items-center justify-center gap-1.5">
                       <button type="button" @click="openEdit({{ Js::from($material) }})"
                               title="Edit Barang"
-                              class="px-2.5 py-1.5 bg-amber-50 hover:bg-amber-600 text-amber-700 hover:text-white border border-amber-200 rounded-lg flex items-center gap-1.5 transition text-xs font-bold shadow-2xs">
+                              class="px-2.5 py-1.5 bg-amber-50 hover:bg-amber-600 text-amber-700 hover:text-white border border-amber-200 rounded-lg inline-flex items-center gap-1.5 transition text-xs font-bold shadow-2xs">
                         <i class="fa-solid fa-pen text-[10px]"></i>
                         <span>Edit</span>
+                      </button>
+
+                      <button type="button" @click="openDelete({{ Js::from($material) }})"
+                              title="Hapus Barang"
+                              class="px-2.5 py-1.5 bg-red-50 hover:bg-red-600 text-red-600 hover:text-white border border-red-200 rounded-lg inline-flex items-center gap-1.5 transition text-xs font-bold shadow-2xs">
+                        <i class="fa-solid fa-trash-can text-[10px]"></i>
+                        <span>Hapus</span>
                       </button>
                     </div>
                   </td>
@@ -2066,7 +2073,7 @@
         <h3 class="font-extrabold text-slate-900 text-base">Hapus Barang?</h3>
         <p class="text-xs text-slate-500 mt-1">
           Hapus <strong class="text-slate-900" x-text="selectedMaterial ? selectedMaterial.name : ''"></strong> (<span x-text="selectedMaterial ? selectedMaterial.code : ''"></span>)?
-          Semua riwayat mutasi terkait juga akan terhapus.
+          Semua data stok bulanan &amp; riwayat mutasi terkait juga akan terhapus.
         </p>
       </div>
 

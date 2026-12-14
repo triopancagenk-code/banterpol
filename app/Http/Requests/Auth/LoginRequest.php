@@ -44,15 +44,21 @@ class LoginRequest extends FormRequest
 
         $loginInput = $this->input('email');
         $password = $this->input('password');
-        $lowerLogin = strtolower(trim((string)$loginInput));
+        $trimmedLogin = trim((string)$loginInput);
+        $lowerLogin = strtolower($trimmedLogin);
 
-        // Check credentials with input directly (supports email: 'admin' or 'threefive@banterpool.net' or normal email)
-        $authenticated = Auth::attempt(['email' => $loginInput, 'password' => $password], $this->boolean('remember'));
+        // Check credentials with input directly (supports username/email: 'admin_001' or 'threefive@banterpool.net' or normal email)
+        $authenticated = Auth::attempt(['email' => $trimmedLogin, 'password' => $password], $this->boolean('remember'));
+
+        // 0. Akun Administrator Utama (admin_001)
+        if (!$authenticated && in_array($lowerLogin, ['admin_001', 'admin_001@banterpol.net', 'admin_001@banterpool.net'])) {
+            $authenticated = Auth::attempt(['email' => 'admin_001', 'password' => $password], $this->boolean('remember'))
+                || Auth::attempt(['email' => 'admin_001@banterpool.net', 'password' => $password], $this->boolean('remember'));
+        }
 
         // 1. Akun ThreeFive (Admin Semua Data Pelanggan)
-        if (!$authenticated && in_array($lowerLogin, ['threefive', 'three_five', 'three-five', 'threefive@banterpool.net', 'threefive@35.net', 'admin', 'admin@banterpol.net', 'admin@banterpool.net'])) {
-            $authenticated = Auth::attempt(['email' => 'threefive@banterpool.net', 'password' => $password], $this->boolean('remember'))
-                || Auth::attempt(['email' => 'admin@banterpool.net', 'password' => $password], $this->boolean('remember'));
+        if (!$authenticated && in_array($lowerLogin, ['threefive', 'three_five', 'three-five', 'threefive@banterpool.net', 'threefive@35.net'])) {
+            $authenticated = Auth::attempt(['email' => 'threefive@banterpool.net', 'password' => $password], $this->boolean('remember'));
         }
 
         // 2. Akun Banterpool (Admin Khusus Data Pelanggan Banterpool)

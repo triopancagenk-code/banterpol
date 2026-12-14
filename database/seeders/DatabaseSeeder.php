@@ -16,16 +16,33 @@ class DatabaseSeeder extends Seeder
     public function run(): void
     {
         // 1. Akun Pengguna (Admin, Pelanggan, Teknisi, Kolektor)
-        User::updateOrCreate(
-            ['email' => 'admin@banterpool.net'],
-            [
+        $primaryAdmin = User::where('email', 'admin_001')->first()
+            ?: User::whereIn('email', ['admin@banterpool.net', 'admin@banterpol.net', 'admin'])
+                ->orderByRaw("CASE WHEN email = 'admin@banterpool.net' THEN 0 WHEN email = 'admin' THEN 1 ELSE 2 END")
+                ->first();
+
+        if ($primaryAdmin) {
+            $primaryAdmin->update([
+                'email' => 'admin_001',
+                'name' => 'Administrator Banterpool',
+                'phone' => $primaryAdmin->phone ?: '081234567890',
+                'role' => 'admin',
+                'is_active' => true,
+                'password' => Hash::make('banterpol'),
+                'password_set_at' => now(),
+            ]);
+        } else {
+            User::create([
+                'email' => 'admin_001',
                 'name' => 'Administrator Banterpool',
                 'phone' => '081234567890',
                 'role' => 'admin',
                 'is_active' => true,
-                'password' => Hash::make('admin'),
-            ]
-        );
+                'email_verified_at' => now(),
+                'password' => Hash::make('banterpol'),
+                'password_set_at' => now(),
+            ]);
+        }
 
         // Akun Direktur (Akses Administrator Eksekutif)
         User::updateOrCreate(

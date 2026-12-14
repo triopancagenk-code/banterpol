@@ -1174,6 +1174,8 @@ class MaterialController extends Controller
         $name = $material->name;
         $code = $material->code;
 
+        $material->mutations()->delete();
+        $material->monthlyStocks()->delete();
         $material->delete();
 
         return redirect()->back()->with('success', "Barang \"{$name}\" ({$code}) berhasil dihapus dari inventaris.");
@@ -1189,6 +1191,7 @@ class MaterialController extends Controller
         if ($deleteAll) {
             $count = Material::count();
             MaterialMutation::query()->delete();
+            MaterialMonthlyStock::query()->delete();
             Material::query()->delete();
             return redirect()->back()->with('success', "Seluruh data stok barang ({$count} item) berhasil dikosongkan.");
         }
@@ -1201,6 +1204,7 @@ class MaterialController extends Controller
 
         $count = Material::whereIn('id', $ids)->count();
         MaterialMutation::whereIn('material_id', $ids)->delete();
+        MaterialMonthlyStock::whereIn('material_id', $ids)->delete();
         Material::whereIn('id', $ids)->delete();
 
         return redirect()->back()->with('success', "Sebanyak {$count} item barang berhasil dihapus dari sistem.");
